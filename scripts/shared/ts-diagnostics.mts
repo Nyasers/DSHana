@@ -9,7 +9,8 @@
 // 分类四桶：
 //   · mine     = 我们的文件 + FAIL_CODES ⇒ 判失败；
 //   · other    = 我们的文件 + 其它码 ⇒ 只计数（码与条数进日志）；
-//   · upstream = 其它源码文件（上游源、被解析到的包源）⇒ 只计数；
+//   · upstream = 其它源码文件（上游源、被解析到的包源），以及覆盖层里落在上游原文行上的诊断 ⇒
+//                只计数；
 //   · config   = 不是源码文件的诊断（tsconfig/编译器报错）⇒ 判失败：那意味着检查器没真跑。
 export const TS_FILE = /\.(ts|tsx|mts|cts)$/i;
 
@@ -27,6 +28,10 @@ export const FAIL_CODES = new Set([
   "TS2451", // Cannot redeclare block-scoped variable —— 同名声明两次
   "TS2300", // Duplicate identifier —— 同一名字引入/声明两次（含重复 import）
   "TS2393", // Duplicate function implementation —— 函数定义两份
+  // 类型当值用：转译（不是类型检查）会把它抹成裸引用，构建、单测全过，运行时才 ReferenceError。
+  // 两条都只看本文件的导入/声明形状，不依赖跨包类型来源，与上面那批同性质。
+  "TS1361", // 'X' cannot be used as a value because it was imported using 'import type'
+  "TS2693", // 'X' only refers to a type, but is being used as a value here
   "TS1005", // 语法错：期望某种记号
   "TS1109", // 语法错：表达式缺失
   "TS1128", // 语法错：声明或语句缺失
@@ -63,14 +68,18 @@ export function parseTsDiagnostics(stdout) {
   return out;
 }
 
-/** 诊断条目 + "这是不是我们的文件" → 四桶（纯函数）。 */
-export function classifyDiagnostics(entries, isOurs) {
+/**
+ * 诊断条目 + "这是不是我们的文件" → 四桶（纯函数）。
+ * @param isOurs - 文件是否属于我们（源码域里的目录判定；覆盖层里的 overlay 文件判定）
+ * @param isOurLine - 该条诊断是否落在我们自己写的那些行上（覆盖层用；缺省视为整文件都是我们的）
+ */
+export function classifyDiagnostics(entries, isOurs, isOurLine = (_entry) => true) {
   const mine: any[] = [];
   const other: any[] = [];
   const upstream: any[] = [];
   const config: any[] = [];
   for (const e of entries) {
-    if (isOurs(e.file)) (FAIL_CODES.has(e.code) ? mine : other).push(e);
+    if (isOurs(e.file) && isOurLine(e)) (FAIL_CODES.has(e.code) ? mine : other).push(e);
     else if (TS_FILE.test(e.file)) upstream.push(e);
     else config.push(e);
   }
