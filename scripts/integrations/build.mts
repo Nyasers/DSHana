@@ -422,7 +422,11 @@ export async function buildIntegrations(integrations, { tag, mirrorDir = MIRROR,
         // 同名调用的字符串字面会被 extractRequires 误认成 require（上游 lint 文案就是这么进
         // 产物的），拿它们去问模块表只会得到假阳。代价是：若某个真外部词同时不是源码导入，
         // 这里看不见它（那种情况下上面的 dangling 闸也看不见，而两闸合起来覆盖已足够）。
-        const unanswerable = produced.filter((s) => imported.has(s) && !tableWords.has(s));
+        // 问之前先做与 loader 同一个归一化：`<id>/client` 与裸包名指向同一份导出
+        // （client-modules 的 stripClientSuffix）。不做这一步，alpha.3 起上游让它自己的
+        // 包 require `dsh-client-ui-primitives/client`、而 platform.ts 只登裸名，闸会误报。
+        const stripClientSuffix = (spec: string) => (spec.endsWith("/client") ? spec.slice(0, -"/client".length) : spec);
+        const unanswerable = produced.filter((s) => imported.has(s) && !tableWords.has(stripClientSuffix(s)));
         if (unanswerable.length) {
           throw new Error(
             `integration ${short}: 产物 require 了模块表答不上的词 ${unanswerable.join(", ")} —— ` +
