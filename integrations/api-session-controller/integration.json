@@ -22,7 +22,7 @@
     {
       "path": "src/commands.ts",
       "upstreamSha256": "1369a1cda3a0c8b66b9dd8c0258175afe2ea7ad8a4dbca8bb8cb69ac68c5b43a",
-      "deltaSha256": "2bc8a761ee44523bdcf71976f4418cc4dbebbd3c7e420124119dc4192118968e"
+      "deltaSha256": "4000acb0c39e827836f76cdf94f1cf22c92663d09f50743ad67ea16645f3d308"
     }
   ],
   "generatedPatches": [

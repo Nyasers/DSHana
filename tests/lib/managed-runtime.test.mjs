@@ -14,6 +14,7 @@ import {
   FALLBACK_PORT_RANGE,
   makeReadyMarker,
   buildRuntimeConfig,
+  buildRuntimeStartInput,
   classifyRuntimeFailure,
   READY_MARKER,
   RUNTIME_ENTRY,
@@ -92,6 +93,32 @@ test("makeReadyMarker: 前缀 + 随机 opaque；不含换行；两次不同", ()
   assert.ok(a.length > READY_MARKER.length + 16);
   assert.ok(!/[\r\n]/.test(a));
   assert.notEqual(a, b);
+});
+
+test("buildRuntimeStartInput: local-machine 只带认得的入参 + scope:\"app\"", () => {
+  const input = buildRuntimeStartInput({
+    dataDir: "/hana/app-data/dshana",
+    configPath: "/hana/app-data/dshana/.runtime-tmp/runtime-abc.json",
+    bridgePort: 4317,
+    readyMarker: "DSH_READY:opaque",
+  });
+  assert.deepEqual(input, {
+    runtime: "node",
+    entry: RUNTIME_ENTRY,
+    profile: "local-machine",
+    network: "external",
+    cwd: "/hana/app-data/dshana",
+    args: ["/hana/app-data/dshana/.runtime-tmp/runtime-abc.json"],
+    service: { port: 4317, readyMarker: "DSH_READY:opaque" },
+    scope: "app",
+  });
+  // 宿主对 local-machine 是「键在就拒」（每个字段都是 !== undefined 判断），所以这四个键
+  // 连 undefined 都不能出现；scope:"app" 是退出 AppHost 的 callToken 补丁（否则工具调用栈里的
+  // callToken 会被补进来，与 local-machine 互斥）。
+  for (const key of ["readRoots", "writeRoots", "callToken", "taskId"]) {
+    assert.ok(!Object.hasOwn(input, key), key + " 不得出现在 local-machine 启动入参里");
+  }
+  assert.equal(input.scope, "app");
 });
 
 test("buildRuntimeConfig: 基础形态（与 options.js normalizeRuntimeConfig 对偶）", () => {

@@ -21,6 +21,9 @@
 路由不可服务时报 `session/model-unavailable`（与 `selectModel` 同一套错误码与文案）；`prompt` 上带
 `model` 时同一回合生效，并留给该会话后续请求（会话自己的 durable 选择，不是全局配置）。
 
+打品牌走 `brandString<ReasoningEffortId>(...)`：本文件按上游口径只以 `type` 引入 `ReasoningEffortId`，
+当值调用会被转译抹掉导入、只留裸引用（构建与单测全过，真机才 `ReferenceError`）。
+
 为什么不用合成路由或单条 provider：Web UI 里的模型选择器要照旧列全宿主目录，用户可能直接在那儿选，
 那条路仍走 `selectModel`、会落默认，是用户自己的选择。
 

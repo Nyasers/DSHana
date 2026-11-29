@@ -177,7 +177,8 @@ export class SessionCommandController {
         model: model.model,
         ...(model.reasoningEffort === undefined
           ? {}
-          : { reasoningEffort: ReasoningEffortId(model.reasoningEffort) }),
+          // 打品牌走 brandString：ReasoningEffortId 在本文件只以 type 引入，当值调用会被抹成裸引用。
+          : { reasoningEffort: brandString<ReasoningEffortId>(model.reasoningEffort) }),
       })
       // 上游 0.2.2 起模型选择归 Agent 自己：select 追一条 model/selection 事件，
       // 由下一次 request header 消费掉（pending 语义），不写 agentDefaultModel。
