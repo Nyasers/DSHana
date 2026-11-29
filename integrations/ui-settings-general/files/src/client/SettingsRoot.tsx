@@ -14,14 +14,13 @@
  * mounted-but-deciding step paints nothing here.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
   IconPersonalizationOutlineMedium, IconRemoteConnectionOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
 import css from './SettingsRoot.module.css'
 import { DesktopUpdateIndicator } from './DesktopUpdateIndicator.tsx'
@@ -46,10 +45,11 @@ type PanelProps = {
   rows: readonly SettingsSectionRow[]
   renderSlot: SettingsRootComponentProps['renderSlot']
   renderFactorySlot: SettingsRootComponentProps['renderFactorySlot']
+  useDocumentPortal: SettingsRootComponentProps['useDocumentPortal']
   activeId: string | undefined
   onSelect: (id: string) => void
   onClose: () => void
-    embedded?: boolean
+  embedded?: boolean
 }
 
 export type SettingsView = { open: boolean; section: string | null }
@@ -76,11 +76,13 @@ function hanaBridge(): HanaSettingsBridge | undefined {
 }
 
 /**
- * Body-portaled modal layer: full-viewport mask + centered panel. Close paths: the
- * header button, a mask click, and document-level Escape (mounted only while
- * open, so the listener lifetime is the panel's).
+ * Modal layer the root places in the application document's body: full-viewport
+ * mask + centered panel. Close paths: the header button, a mask click, and
+ * document-level Escape (mounted only while open, so the listener lifetime is
+ * the panel's).
  */
-function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect, onClose, embedded = false }: PanelProps) {
+function SettingsPanel({ rows, renderSlot, renderFactorySlot, useDocumentPortal, activeId, onSelect, onClose, embedded = false }: PanelProps) {
+  const Portal = useDocumentPortal()
   // Entries can unmount underneath the requested id, so the render-time
   // projection falls back to the first row when the id is gone.
   const active = rows.find(r => r.id === activeId)?.id ?? rows[0]?.id
@@ -138,7 +140,7 @@ function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect
       </div>
     </div>
   )
-  return embedded ? shell : createPortal(shell, document.body)
+  return embedded ? shell : <Portal>{shell}</Portal>
 }
 
 /**
@@ -149,7 +151,7 @@ function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect
 export function SettingsRoot(props: SettingsRootComponentProps) {
   const {
     wide, reconnect, useConnectionState, useSections, useOnboardingSteps, useSessions, renderSlot, renderFactorySlot, t,
-    useDesktopUpdate, openDesktopUpdate, useStore, actions, useShortcuts,
+    useDesktopUpdate, openDesktopUpdate, useStore, actions, useShortcuts, useDocumentPortal,
   } = props
   const bridge = hanaBridge()
   const role = bridge?.role ?? 'navigation'
@@ -347,6 +349,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
         rows={rows}
         renderSlot={renderSlot}
         renderFactorySlot={renderFactorySlot}
+        useDocumentPortal={useDocumentPortal}
         activeId={activeId}
         onSelect={selectState}
         onClose={() => { /* settings 面常开，无关闭语义 */ }}
@@ -360,6 +363,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
       rows={rows}
       renderSlot={renderSlot}
       renderFactorySlot={renderFactorySlot}
+      useDocumentPortal={useDocumentPortal}
       activeId={activeId}
       onSelect={(id: string) => { selectState(id); publish({ open: true, section: id }) }}
       onClose={close}

@@ -11,17 +11,17 @@
   "files": [
     {
       "path": "src/index.ts",
-      "upstreamSha256": "ecf8400ff3564a6f1cbfb9b38c1e4b8b5a7f05d2c4d68b490aa11efed0785c8f",
+      "upstreamSha256": "0d60522a579aae453bd84e9cfb7cd63eb0b9a2af35385a6203fc0aba9d396af2",
       "deltaSha256": "7fa8bff99e627c5e039027bde64924c335043ac939263c6474f8a5929d1b1874"
     },
     {
       "path": "src/types.ts",
-      "upstreamSha256": "b5d707877367e7447ca22a67c2a0f1af7aa01a9402c5cb2799874ccae3c5c6c3",
+      "upstreamSha256": "e085ed709671c6a09f0d406dd42db8533a8ee9b57674e1045242e20fa4dc4077",
       "deltaSha256": "1973509a4425bed14cf68df5ee581b17b4b71219ad5a39f621c5e712716372c0"
     },
     {
       "path": "src/commands.ts",
-      "upstreamSha256": "1369a1cda3a0c8b66b9dd8c0258175afe2ea7ad8a4dbca8bb8cb69ac68c5b43a",
+      "upstreamSha256": "360cd718c179f2bd7d60b9d77edfe4840cd15d39c0129134b131e5e70c80f74d",
       "deltaSha256": "2bc8a761ee44523bdcf71976f4418cc4dbebbd3c7e420124119dc4192118968e"
     }
   ],

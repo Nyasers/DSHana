@@ -176,6 +176,11 @@ export const TOKEN_MAP: ReadonlyArray<AdapterRule> = [
   // border-selected：选中态描边（上游两套主题同一支 bluish-400）。"选中"在本站就是品牌色那条边，
   // 与 ghost-active-border / settings-card-stroke 同属语义明确的线 → --accent。
   ["--dsw-alias-border-selected", "--accent"],
+  // appearance-selected：设置页外观「立方块」的选中态（alpha.3 新起的一对）。上游填色接的是
+  // ghost-active-fill（浅 bluish-100 / 深 bluish-750），描边是浅 bluish-700 / 深 bluish-500，
+  // 与 bg-multi-select、border-selected 同一套选中语：填色走浅强调、描边走强调色。
+  ["--dsw-alias-appearance-selected-fill", "--accent-light"],
+  ["--dsw-alias-appearance-selected-border", "--accent"],
   ["--dsw-alias-bg-layer-4", "--bg-card"],
   ["--dsw-alias-bg-skeleton", { of: "--bg", shift: 8 }],
   ["--dsw-alias-bg-mask-photo", "--overlay-strong"],
@@ -315,6 +320,10 @@ export const PASSTHROUGH: ReadonlyArray<{ match: RegExp; why: string }> = [
   {
     match: /^--dsw-menu-backdrop-filter$/,
     why: "滤镜值（blur + saturate），不是颜色。",
+  },
+  {
+    match: /^--dsw-alias-bg-presentation-stage$/,
+    why: "幻灯片放映舞台：两种主题下都是不透明纯黑（neutral-1000），只被 experimental 的 Office 帧转发包用作播放底。我们不交付那个包；接成宿主任何色都会让放映面失去「黑场」这个语义。",
   },
   {
     match: /^--dsw-alias-(bg|label)-document-(preview|selection)$/,

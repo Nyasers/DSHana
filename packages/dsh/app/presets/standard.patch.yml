@@ -26,9 +26,6 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # Set false to drop the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
@@ -129,9 +126,10 @@
             name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
-          # 本层不带 Office 工具（包不进 dependencies），注释保留供上游对账：
-          # - id: tool-office
-          #   name: '@deepseek-ai/dsh-tool-office'
+          # 上游把 tool-office 换成了 tool-document；本层两个包都不进 dependencies，
+          # 这一行注释保留供上游对账：
+          # - id: tool-document
+          #   name: '@deepseek-ai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"
