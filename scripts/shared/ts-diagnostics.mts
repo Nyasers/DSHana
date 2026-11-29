@@ -10,7 +10,7 @@
 //   · mine     = 我们的文件 + FAIL_CODES ⇒ 判失败；
 //   · other    = 我们的文件 + 其它码 ⇒ 只计数（码与条数进日志）；
 //   · upstream = 其它源码文件（上游源、被解析到的包源），以及覆盖层里落在上游原文行上的诊断 ⇒
-//                只计数；
+//                只计数（覆盖层检查对 INTRINSIC_CODES 例外：那些码不看行号）；
 //   · config   = 不是源码文件的诊断（tsconfig/编译器报错）⇒ 判失败：那意味着检查器没真跑。
 export const TS_FILE = /\.(ts|tsx|mts|cts)$/i;
 
