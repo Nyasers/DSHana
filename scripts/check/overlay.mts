@@ -9,17 +9,23 @@
 //
 // 为什么在**暂存树**里查：覆盖层是"盖进别人包里"才成立的（相对 import 指向上游文件），
 // 在仓库树上单独查会一片解析失败。scripts/integrations/index.mts 摊好上游源、盖好覆盖之后调本模块，
-// 用一份临时 tsconfig 在整个 src/ 上查，**只报我们自己那几个文件的诊断**：上游代码在
-// 另一套 tsconfig 下不保证干净，混进来就是噪音；我们自己的文件必须干净。
+// 用一份临时 tsconfig 在整个 src/ 上查。
 //
 // 严格度：strict 但不要求 implicit-any（本仓的覆盖层多为改写上游 JS 风格代码，先把
 // "未定义的名字 / 不存在的成员 / 签名不符"这类真错拦住）。strict 全量迁移另算一刀。
+//
+// 归因按 delta 行：overlay 是「上游该文件 + 我们的 delta」的整文件拷贝，两种行混在一份文件里。
+// 只有落在 delta 区间（scripts/integrations/delta.mts 的 overlay 侧 + 行）的诊断算我们的，
+// 覆盖层里的上游原文行与域外源码一样只计数。两处例外都是 fail-closed：INTRINSIC_CODES
+// （纯本文件形状/语法错）不看行号；上游没有这份文件（我们新增的）时整份算我们的。
 import { spawnSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { TS_FILE, classifyDiagnostics, formatDiagnostics, parseTsDiagnostics } from "../shared/ts-diagnostics.mts";
 import { mirrorPathEntries } from "../shared/mirror-paths.mts";
+import { deltaOf } from "../integrations/delta.mts";
+import { readUpstreamFromMirror } from "../integrations/mirror.mts";
 
 const TSC_REL = ["node_modules", "typescript", "bin", "tsc"];
 
@@ -86,20 +92,69 @@ export function overlayTsconfig(repoRoot, mirrorDir) {
   };
 }
 
+/** 路径归一：诊断、overlay 清单与 hunks 的 key 用同一份口径，避免一边归一一边不归一。 */
+const normPath = (p) => String(p ?? "").replace(/\\/g, "/").replace(/^\.\//, "");
+
+/**
+ * 每份覆盖层文件里「我们写的行」（overlay 侧行号，口径同 `integrations delta` 的 git diff -U0）。
+ * 上游没有这份文件（我们新增的）时值为 null —— 只影响这一份，整份算我们的。
+ */
+function overlayDeltaHunks({ files, stage, tag, upstreamDir, mirrorDir, log }) {
+  const hunks = new Map();
+  for (const rel of overlayTsFiles(files)) {
+    const upstream = readUpstreamFromMirror(`${upstreamDir}/${rel}`, tag, mirrorDir);
+    if (upstream === null) {
+      log(`${rel}: 上游没有对应文件（我们新增的），类型诊断按整份文件归因`);
+      hunks.set(normPath(rel), null);
+      continue;
+    }
+    const overlay = readFileSync(join(stage, rel), "utf8");
+    hunks.set(normPath(rel), deltaOf(upstream.toString("utf8"), overlay).hunks);
+  }
+  return hunks;
+}
+
+/**
+ * 不看行号就算我们的码：由本文件的语法或导入/声明形状决定，本地解析环境造不出假阳；
+ * 它们一旦写错，转译后会直接变成产物里的语错或裸引用。
+ * · 语法/重复声明（TS1005/1109/1128/1160/2451/2300/2393）：tsc 的错误恢复常把语法错报到
+ *   后面某条上游原文行，而我们的新导入会与上游原文撞名——都是我们的改动、报错却不在我们的行上。
+ * · 类型当值用（TS1361/2693）：TS1361 完全看本文件的 import 修饰符；TS2693 需要把符号解析成
+ *   类型才报，理论上目标包把运行期值误声明为 type 也会造一次假阳，但 overlay 解析的是镜像
+ *   源码而非残缺发布 d.ts，这个风险可以接受。
+ * TS2304/2305/2551/2552 这类不进：它们在本地解析环境（types 不全、发布包 d.ts 残缺）会误报。
+ */
+const INTRINSIC_CODES = new Set([
+  "TS1005", "TS1109", "TS1128", "TS1160", // 语法错
+  "TS2451", "TS2300", "TS2393", // 重复声明 / 实现
+  "TS1361", "TS2693", // 类型当值用
+]);
+
 /**
  * 把 tsc 输出按文件归成四份（纯函数；分类口径在 scripts/shared/ts-diagnostics.mts，与逐域检查共用）：
- * mine=我们的文件+失败码 / other=我们的文件+其它码 / upstream=其它源码 / config=非源码（检查器没跑）。
+ * mine=我们的行+失败码 / other=我们的行+其它码 / upstream=其它源码或覆盖层里的上游原文行 /
+ * config=非源码（检查器没跑）。
+ *
+ * 已知留白：INTRINSIC_CODES 以外的码落在上游原文行上只计数——我们改了导入、报错却报在别处
+ * （如 TS2305/TS2551）时看不见，靠 delta 人工比对与真机冒烟兜底。
+ * @param hunks - overlayDeltaHunks 的结果（Map，单份可为 null）；缺省 = 整份文件都算我们的
  */
-export function parseOverlayDiagnostics(stdout, ours) {
-  const wanted = new Set((Array.isArray(ours) ? ours : []).map((p) => String(p).replace(/\\/g, "/")));
-  return classifyDiagnostics(parseTsDiagnostics(stdout), (file) => wanted.has(file));
+export function parseOverlayDiagnostics(stdout, ours, hunks = null) {
+  const wanted = new Set((Array.isArray(ours) ? ours : []).map(normPath));
+  const ourLine = (d) => {
+    if (!hunks || INTRINSIC_CODES.has(d.code)) return true;
+    const spans = hunks.get(normPath(d.file));
+    if (!Array.isArray(spans)) return true;
+    return spans.some((h) => d.line >= h.start && d.line <= h.end);
+  };
+  return classifyDiagnostics(parseTsDiagnostics(stdout), (file) => wanted.has(file), ourLine);
 }
 
 /**
  * 跑一次覆盖层类型检查。有我们的诊断就抛（fail-closed：宁可不产出补丁包，也不出一个
  * 自己都讲不通的覆盖层）。返回 { checked, upstream } 供日志用。
  */
-export function typecheckOverlay({ short, stage, files, repoRoot, mirrorDir, log = (_msg) => {} }) {
+export function typecheckOverlay({ short, stage, files, repoRoot, mirrorDir, tag, upstreamDir, log = (_msg) => {} }) {
   const ours = overlayTsFiles(files);
   if (ours.length === 0) return { checked: 0, upstream: 0 };
   const cfgPath = join(stage, "tsconfig.overlay.json");
@@ -115,7 +170,13 @@ export function typecheckOverlay({ short, stage, files, repoRoot, mirrorDir, log
   });
   if (r.error) throw new Error(`覆盖层类型检查无法运行（${short}）：${r.error.message}`);
   const out = `${r.stdout || ""}${r.stderr || ""}`;
-  const { mine, other, upstream, config } = parseOverlayDiagnostics(out, ours);
+  const hunks = tag && upstreamDir
+    ? overlayDeltaHunks({ files, stage, tag, upstreamDir, mirrorDir, log: (m) => log(`[integrations] ${short}: ${m}`) })
+    : null;
+  if (hunks === null) {
+    log(`[integrations] ${short}: 算不出 delta 区间（缺 tag/upstreamDir），类型诊断按整份文件归因`);
+  }
+  const { mine, other, upstream, config } = parseOverlayDiagnostics(out, ours, hunks);
   // 配置级错误 = 检查器没真跑（选项被移除、tsconfig 写错…）：绝不当通过。
   if (config.length) {
     throw new Error(
@@ -128,7 +189,7 @@ export function typecheckOverlay({ short, stage, files, repoRoot, mirrorDir, log
     throw new Error(`覆盖层类型检查未能运行（${short}）：tsc 退出 ${r.status} 但无诊断可解析\n${out.slice(0, 800)}`);
   }
   if (upstream.length) {
-    log(`[integrations] ${short}: 类型检查忽略上游 ${upstream.length} 条诊断（不属覆盖层）`);
+    log(`[integrations] ${short}: 类型检查忽略 ${upstream.length} 条上游诊断（域外源码或覆盖层里的上游原文行）`);
   }
   if (other.length) {
     log(`[integrations] ${short}: 覆盖层另有 ${other.length} 条非失败诊断（计入不拦：${[...new Set(other.map((d) => d.code))].sort().join(", ")}）`);
@@ -137,7 +198,7 @@ export function typecheckOverlay({ short, stage, files, repoRoot, mirrorDir, log
     throw new Error(
       `覆盖层类型检查未通过（${short}，${mine.length} 条）：\n`
         + formatDiagnostics(mine)
-        + "\n（这些文件是我们写进上游包里的；构建只转译不检查，所以在这一步拦。）",
+        + "\n（这些是我们写进上游包里的行；构建只转译不检查，所以在这一步拦。）",
     );
   }
   log(`[integrations] ${short}: 覆盖层类型检查通过（${ours.length} 个文件）`);

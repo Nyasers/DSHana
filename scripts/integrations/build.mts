@@ -326,7 +326,9 @@ export async function buildIntegrations(integrations, { tag, mirrorDir = MIRROR,
       log(`[integrations] ${short}: **跳过覆盖层类型检查**（DSHANA_SKIP_TYPECHECK=1）`);
     } else {
       const { typecheckOverlay } = await import("../check/overlay.mts");
-      typecheckOverlay({ short, stage, files: it.files, repoRoot, mirrorDir, log: (m) => log(m) });
+      typecheckOverlay({
+        short, stage, files: it.files, repoRoot, mirrorDir, tag, upstreamDir, log: (m) => log(m),
+      });
     }
 
     // 3) 分派两半：integrations/<短名>/integration.json 的 halves。没写 halves = 只有 client 半
