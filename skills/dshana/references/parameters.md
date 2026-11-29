@@ -15,7 +15,7 @@ array. Cross-field rules that no argument schema can express — a target must b
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `task` | string | yes | First task for the sub-agent |
-| `cwd` | string | yes | Absolute sandbox working directory (required; no fallback) |
+| `cwd` | string | no | Absolute working directory; omit to use the calling session's workspace cwd |
 | `label` | string | no | Optional display name |
 | `agentPreset` | string | no | Agent preset (names defined by DSH) |
 | `timeout` | number | no | Seconds; defaults to the App's defaultTimeoutSec |

@@ -3,9 +3,11 @@
 //
 // tests/lib/session-run.test.mjs — open 的 cwd 契约与 steer（插话）的准入（packages/session/src/session-run.ts）
 //
-// 两段各钉各的：App 侧只判「绝对」（纯字符串，按平台语义）；「存在 / 是目录 / 有但用不了」是受管
-// runtime 的 cwd-check 回执，在 sessionCwdRejection 里翻成拒绝理由。errno 决定文案——「不存在」与
-// 「看不到」必须给不同的话，否则排查只能靠猜。
+// 三段各钉各的：cwd 从哪儿来（显式入参 → 调用会话的工作区目录）、App 侧只判「绝对」（纯字符串，
+// 按平台语义）、「存在 / 是目录 / 有但用不了」是受管 runtime 的 cwd-check 回执，在
+// sessionCwdRejection 里翻成拒绝理由。errno 决定文案——「不存在」与「看不到」必须给不同的话，
+// 否则排查只能靠猜。回落的来处是宿主注入的 context.workspace.cwd：脏形状一律当没有，绝不用
+// folders 顶替（那是候选目录，不是默认值）。
 //
 // steer 那半全是纯函数：字段准入（只收 task + 目标，其余显式拒）与可行性（在跑，或句柄那条任务还没终态）。
 // 真投递要 runtime，由 tests/tools/session-card.test.mjs 用 fake 盖回执形状。
@@ -15,7 +17,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { assertAbsoluteSessionCwd, sessionCwdRejection, normalizeSteer, steerRefusal, steerRuntimeRefusalText, queuedCancelReason, cancelOrphanQueuedReplies } from "@dshana/session/session-run.ts";
+import { assertAbsoluteSessionCwd, normalizeCreateSend, readWorkspaceCwd, sessionCwdRejection, normalizeSteer, steerRefusal, steerRuntimeRefusalText, queuedCancelReason, cancelOrphanQueuedReplies } from "@dshana/session/session-run.ts";
 
 // 路径的「绝对」是平台语义：/srv/work 在两边都算绝对，盘符路径只在 Windows 上算。
 test("绝对路径放过", () => {
@@ -65,6 +67,55 @@ test("回执形状意外（没有 ok）→ 也拒，且不谎称不存在", () =
   assert.ok(bad);
   assert.match(bad.message, /cwd is unusable/);
   assert.doesNotMatch(bad.message, /does not exist/);
+});
+
+// ---- cwd 的来源：显式入参 → 调用会话的工作区目录 ----
+
+test("readWorkspaceCwd：只认非空字符串，脏形状当没有", () => {
+  assert.equal(readWorkspaceCwd({ context: { workspace: { cwd: "  /srv/work  " } } }), "/srv/work");
+  assert.equal(readWorkspaceCwd({ context: { workspace: { cwd: null } } }), "");
+  assert.equal(readWorkspaceCwd({ context: { workspace: { cwd: 42 } } }), "");
+  assert.equal(readWorkspaceCwd({ context: { workspace: { folders: ["/srv/work"] } } }), "", "folders 不顶替 cwd");
+  assert.equal(readWorkspaceCwd({ context: {} }), "");
+  assert.equal(readWorkspaceCwd({}), "");
+  assert.equal(readWorkspaceCwd(null), "");
+});
+
+test("open 的 cwd 缺省取调用会话的工作区目录", () => {
+  const parsed = normalizeCreateSend({
+    action: "create",
+    input: { task: "干活", context: { workspace: { cwd: "/srv/work", folders: ["/srv/work"] } } },
+  });
+  assert.equal(parsed.cwd, "/srv/work");
+});
+
+test("显式 cwd 胜过工作区目录", () => {
+  const parsed = normalizeCreateSend({
+    action: "create",
+    input: { task: "干活", cwd: "/srv/other", context: { workspace: { cwd: "/srv/work" } } },
+  });
+  assert.equal(parsed.cwd, "/srv/other");
+});
+
+test("两处都没 cwd：open 拒绝，且说清缺的是哪一处", () => {
+  assert.throws(
+    () => normalizeCreateSend({ action: "create", input: { task: "干活", context: { workspace: { cwd: null } } } }),
+    /open has no cwd/,
+  );
+  assert.throws(() => normalizeCreateSend({ action: "create", input: { task: "干活" } }), /open has no cwd/);
+});
+
+test("reply 不吃工作区回落（cwd 沿用会话记录值）", () => {
+  const parsed = normalizeCreateSend({
+    action: "send",
+    input: { task: "继续", sessionId: SID, context: { workspace: { cwd: "/srv/work" } } },
+  });
+  assert.equal(parsed.cwd, "", "send 阶段不该因为回落而写出一个不会被任何请求使用的目录");
+});
+
+// 回落来的路径同样要过「绝对」这一关：工作区目录若不是绝对路径，拒在提交前，不建半条死会话。
+test("回落值仍是相对路径时同样被拒", () => {
+  assert.throws(() => assertAbsoluteSessionCwd("work/sub"), /must be an absolute path/);
 });
 
 // ---- steer（插话）的准入：只收 task + 目标，只认「这一轮真的在跑」 ----
