@@ -13,6 +13,7 @@
 import { createRequire } from "node:module";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { parseSync } from "oxc-parser";
 
 import { MIRROR, REPO_ROOT, listMirrorFiles, readUpstreamFromMirror } from "./mirror.mts";
 import { integrationsDirOf, integrationsSrcDirOf } from "../shared/paths.mts";
@@ -28,24 +29,24 @@ import { integrationsDirOf, integrationsSrcDirOf } from "../shared/paths.mts";
  *
  * 分类的粒度是**语句**而非文件：同一个文件里完全可以既有 `import type { A } from "react"`
  * 又有 `import { b } from "react"`，按文件归会把后者一起当成类型（react 从此不在 values 里，
- * externals 与两道闸全部失明）。所以先逐条认出声明、再看这一条带没带 `type`。
+ * externals 与两道闸全部失明）。所以逐条看声明，再看这一条带没带 `type`。
  * @param {string} rootDir 源码根目录
  * @returns {{values: Set<string>, types: Set<string>}} 值导入与类型导入
  */
 export function sourceSpecifiers(rootDir) {
   const values = new Set<string>();
   const types = new Set<string>();
-  // 一条声明 = 关键字 + 可选的 `type` + 中间那段（绑定了什么）+ from "spec"；
-  // 或裸 `import "spec"`。
-  // 中间段用 [^;'"`] 把住两件事：不跨过字符串（否则会掳到上一个声明的引号）、不跨过分号。
-  // 允许跨行：源码里有 `import {\n  a,\n} from 'x'` 这种多行声明，只按行匹配会漏掉它的
-  // specifier，于是它既进不了别名表（不内联）也进不了 imported（两道闸都失明），
-  // 最后被 tsdown 静默留成外部 require，装到真机上才在 web boot 报 missed the module table。
-  // 跨行带来的副作用是可能从注释里的 `import` 起匹配，所以先剥注释（等长空白，保留行号）。
-  const declRe = /\b(import|export)\s*(type\s+)?([^;'"`]*?)\bfrom\s*(["'])([^"']+)\4|\bimport\s*(["'])([^"']+)\6/g;
-  const stripComments = (src) => src
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
-    .replace(/(^|[^:])\/\/[^\n]*/g, (m, p1) => p1 + " ".repeat(m.length - p1.length));
+  // 走 AST，不走正则：正则抖不清多行声明、注释和字符串里的同形文本，
+  // 而漏掉一条 specifier 的后果是它既不进别名表（不内联）也不进 imported（两道闸都看它），
+  // 最后被 tsdown 留成外部 require，装到真机上才在 web boot 报 missed the module table。
+  // oxc 的节点直接带 importKind / exportKind，"type" 与 "value" 不用自己推。
+  const add = (spec, typeOnly) => {
+    // 相对路径 / 绝对路径 / 子路径别名不是包，不进外部表（相对导入由打包器自己拼）
+    if (typeof spec !== "string" || spec === "") return;
+    if (spec.startsWith(".") || spec.startsWith("/") || spec.startsWith("#")) return;
+    if (typeOnly) types.add(spec);
+    else values.add(spec);
+  };
   const walk = (dir) => {
     let entries;
     try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
@@ -55,20 +56,33 @@ export function sourceSpecifiers(rootDir) {
       if (!/\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(e.name)) continue;
       let text;
       try { text = readFileSync(p, "utf8") } catch { continue }
-      text = stripComments(text);
-      declRe.lastIndex = 0;
-      let m;
-      while ((m = declRe.exec(text)) !== null) {
-        // 裸 import "spec"（无绑定）永远是值导入
-        const spec = m[5] ?? m[7];
-        // 相对路径 / 绝对路径 / 子路径别名不是包，不进外部表（相对导入由打包器自己拼）
-        if (!spec || spec.startsWith(".") || spec.startsWith("/") || spec.startsWith("#")) continue;
-        const bound = (m[3] ?? "");
-        // `type` 关键字之后必须跟 `{...}` 或 `*` 才算仅类型；`import type from "x"`（默认导入
-        // 恰好叫 type）是值导入，不能误伤。
-        const typeOnly = Boolean(m[2]) && /[\{*]/.test(bound);
-        if (typeOnly) types.add(spec);
-        else values.add(spec);
+      let parsed;
+      try { parsed = parseSync(p, text) } catch (error) { console.warn(`[integrations] 源码解析失败，跳过 ${p}：${String(error)}`); continue }
+      for (const node of parsed.program.body) {
+        switch (node.type) {
+          case "ImportDeclaration": {
+            // 裸 `import "x"`（无绑定）与任何非 type 绑定都是值导入；`import { type A }` 全类型才算类型
+            const hasValue = node.importKind !== "type"
+              && (node.specifiers.length === 0 || node.specifiers.some((s) => s.importKind !== "type"));
+            add(node.source.value, !hasValue);
+            break;
+          }
+          case "ExportAllDeclaration":
+            add(node.source.value, node.exportKind === "type");
+            break;
+          case "ExportNamedDeclaration": {
+            if (!node.source) break;
+            const hasValue = node.exportKind !== "type"
+              && (node.specifiers.length === 0 || node.specifiers.some((s) => s.exportKind !== "type"));
+            add(node.source.value, !hasValue);
+            break;
+          }
+          case "TSImportEqualsDeclaration": {
+            const reference = node.moduleReference;
+            if (reference?.type === "TSExternalModuleReference") add(reference.expression?.value, node.importKind === "type");
+            break;
+          }
+        }
       }
     }
   };
