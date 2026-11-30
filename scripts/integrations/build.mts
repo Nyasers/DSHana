@@ -37,11 +37,15 @@ export function sourceSpecifiers(rootDir) {
   const types = new Set<string>();
   // 一条声明 = 关键字 + 可选的 `type` + 中间那段（绑定了什么）+ from "spec"；
   // 或裸 `import "spec"`。
-  // 中间段用 [^;'"`\n] 把住三件事：不跨过字符串（否则会掳到上一个声明的引号）、
-  // 不跨过分号、**不跨行**。不卡换行时会跨过前一行注释：`… merges.\nimport type { X } from`
-  // 里 `import` 会从注释末尾那个单词起匹配，`type` 关键字被吃进中间段，
-  // 于是类型导入被误判成值导入，凭空给 externals 加一个模块表答不上的词。
-  const declRe = /\b(import|export)\s*(type\s+)?([^;'"`\n]*?)\bfrom\s*(["'])([^"']+)\4|\bimport\s*(["'])([^"']+)\6/g;
+  // 中间段用 [^;'"`] 把住两件事：不跨过字符串（否则会掳到上一个声明的引号）、不跨过分号。
+  // 允许跨行：源码里有 `import {\n  a,\n} from 'x'` 这种多行声明，只按行匹配会漏掉它的
+  // specifier，于是它既进不了别名表（不内联）也进不了 imported（两道闸都失明），
+  // 最后被 tsdown 静默留成外部 require，装到真机上才在 web boot 报 missed the module table。
+  // 跨行带来的副作用是可能从注释里的 `import` 起匹配，所以先剥注释（等长空白，保留行号）。
+  const declRe = /\b(import|export)\s*(type\s+)?([^;'"`]*?)\bfrom\s*(["'])([^"']+)\4|\bimport\s*(["'])([^"']+)\6/g;
+  const stripComments = (src) => src
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+    .replace(/(^|[^:])\/\/[^\n]*/g, (m, p1) => p1 + " ".repeat(m.length - p1.length));
   const walk = (dir) => {
     let entries;
     try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
@@ -51,6 +55,7 @@ export function sourceSpecifiers(rootDir) {
       if (!/\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(e.name)) continue;
       let text;
       try { text = readFileSync(p, "utf8") } catch { continue }
+      text = stripComments(text);
       declRe.lastIndex = 0;
       let m;
       while ((m = declRe.exec(text)) !== null) {
