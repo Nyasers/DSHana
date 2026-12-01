@@ -38,6 +38,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { ROOT } from "../shared/root.mts";
+import { compareSemverDesc } from "../shared/semver-order.mts";
 const DEST = path.join(ROOT, "vendor", "hana-app-sdk");
 const HANA_HOME =
   process.env.HANA_HOME || path.join(process.env.USERPROFILE || process.env.HOME || os.homedir(), ".hanako");
@@ -86,15 +87,9 @@ function packedVersion(dir: string): string | null {
   }
 }
 
-/** server 目录名形如 `0.999.2-win32-x64-<hash>`；按语义版本降序（与 market-index 同口径）。 */
+/** server 目录名形如 `0.999.2-win32-x64-<hash>`；只看版本段，其余由 semver 判。 */
 function byVersionDesc(a: string, b: string): number {
-  const pa = a.split("-")[0].split(".").map(Number);
-  const pb = b.split("-")[0].split(".").map(Number);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
-    const d = (pb[i] || 0) - (pa[i] || 0);
-    if (d !== 0) return d;
-  }
-  return 0;
+  return compareSemverDesc(a.split("-")[0], b.split("-")[0]);
 }
 
 function findSource(): string {
