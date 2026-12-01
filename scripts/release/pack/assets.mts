@@ -12,6 +12,7 @@
 // 目标的生产闭包，正是交付面的解析记录。
 import fs from "fs-extra";
 import { join } from "node:path";
+import { parse as parseYaml } from "yaml";
 
 import type { TargetSpec } from "./targets.mts";
 
@@ -25,58 +26,24 @@ export interface PlatformEntry {
 
 /** 去掉引号与尾冒号；snapshots 段的键可能带 peer 后缀（`a@1(b@2)`），截到 `(` 之前。 */
 function lockKeyOf(line: string): string {
-  const body = line.trim().replace(/'/g, "").split("(")[0].replace(/:\s*$/, "");
+  const body = String(line).trim().replace(/'/g, "").split("(")[0].replace(/:\s*$/, "");
   const at = body.lastIndexOf("@");
   return at > 0 ? body.slice(0, at) : body;
 }
 
-/** 行内数组 `[darwin]` / `[darwin, arm64]` 的元素。 */
-function splitInline(body: string): string[] {
-  return body
-    .split(",")
-    .map((v) => v.trim().replace(/^['"]|['"]$/g, ""))
-    .filter((v) => v.length > 0);
-}
-
 /**
- * 解析锁的 `packages:` 段，取出所有带 os/cpu/libc 字段的条目（即按平台切分的包）。
- * 只认 `packages:` 段 2 空格缩进的条目：`importers:` / `snapshots:` 里的同名行是依赖引用，
- * 包被移除时引用可能还留着，不算「这个包真能装出来」。
+ * 锁的 `packages:` 节点里所有带 os/cpu/libc 字段的条目（即按平台切分的包）。
+ * 只读 `packages:` 节点：`importers:` / `snapshots:` 里的同名键是依赖引用，包被移除时引用
+ * 可能还留着，不算「这个包真能装出来」。
  */
 export function lockPlatformEntries(lockText: string): PlatformEntry[] {
-  const lines = lockText.split(/\r?\n/);
+  const parsed = parseYaml(lockText) as { packages?: Record<string, Record<string, unknown>> } | null;
   const out: PlatformEntry[] = [];
-  let inPackages = false;
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (line === "packages:") {
-      inPackages = true;
-      continue;
-    }
-    if (inPackages && (line === "snapshots:" || line === "---")) {
-      inPackages = false;
-      continue;
-    }
-    if (!inPackages || !/^ {2}\S.*:\s*$/.test(line)) continue;
-    const entry: PlatformEntry = { name: lockKeyOf(line) };
-    for (let k = i + 1; k < lines.length; k += 1) {
-      const inner = lines[k];
-      if (/^ {2}\S/.test(inner)) break;
-      const inline = /^\s+(os|cpu|libc):\s*\[(.*)\]\s*$/.exec(inner);
-      if (inline) {
-        entry[inline[1] as "os" | "cpu" | "libc"] = splitInline(inline[2]);
-        continue;
-      }
-      const head = /^\s+(os|cpu|libc):\s*$/.exec(inner);
-      if (head) {
-        const list: string[] = [];
-        for (let m = k + 1; m < lines.length; m += 1) {
-          const item = /^\s+-\s*(.+?)\s*$/.exec(lines[m]);
-          if (!item) break;
-          list.push(item[1].replace(/^['"]|['"]$/g, ""));
-        }
-        entry[head[1] as "os" | "cpu" | "libc"] = list;
-      }
+  for (const [key, meta] of Object.entries(parsed?.packages ?? {})) {
+    const entry: PlatformEntry = { name: lockKeyOf(key) };
+    for (const field of ["os", "cpu", "libc"] as const) {
+      const value = meta?.[field];
+      if (Array.isArray(value)) entry[field] = value.map(String);
     }
     if (entry.os || entry.cpu || entry.libc) out.push(entry);
   }
@@ -104,28 +71,13 @@ export function entryMatchesTarget(entry: PlatformEntry, spec: TargetSpec): bool
  * 它们只在锁里记着，pnpm 不解包进 `node_modules`，属工具链元数据而非产品依赖。
  */
 export function packageManagerDependencies(lockText: string): Set<string> {
-  const lines = lockText.split(/\r?\n/);
+  const parsed = parseYaml(lockText) as
+    | { importers?: Record<string, { packageManagerDependencies?: Record<string, unknown> }> }
+    | null;
   const out = new Set<string>();
-  let inImporters = false;
-  let inPmDeps = false;
-  let pmIndent = -1;
-  for (const line of lines) {
-    if (line === "importers:") {
-      inImporters = true;
-      continue;
-    }
-    if (inImporters && (line === "packages:" || line === "snapshots:")) break;
-    if (!inImporters) continue;
-    const indent = line.length - line.trimStart().length;
-    if (inPmDeps && line.trim().length > 0 && indent <= pmIndent) inPmDeps = false;
-    if (/^\s+packageManagerDependencies:\s*$/.test(line)) {
-      inPmDeps = true;
-      pmIndent = indent;
-      continue;
-    }
-    if (inPmDeps) {
-      const m = /^\s+['"]?([^'"\s:]+)['"]?:\s*(.*)$/.exec(line);
-      if (m && m[1] !== "specifier" && m[1] !== "version") out.add(m[1]);
+  for (const importer of Object.values(parsed?.importers ?? {})) {
+    for (const name of Object.keys(importer?.packageManagerDependencies ?? {})) {
+      if (name !== "specifier" && name !== "version") out.add(name);
     }
   }
   return out;
@@ -140,35 +92,19 @@ export function packageManagerClosure(lockText: string): Set<string> {
   const roots = packageManagerDependencies(lockText);
   const out = new Set<string>(roots);
   if (roots.size === 0) return out;
-  const lines = lockText.split(/\r?\n/);
-  const start = lines.indexOf("snapshots:");
-  if (start < 0) return out;
+  const parsed = parseYaml(lockText) as { snapshots?: Record<string, Record<string, unknown>> } | null;
+  // 只认包块顶层的依赖段；`resolution` / `engines` 这些字段不是依赖。
+  const DEP_SECTIONS = ["dependencies", "optionalDependencies", "peerDependencies", "packageManagerDependencies"];
   const edges = new Map<string, string[]>();
-  let cur: string | null = null;
-  // snapshots 段里每个包块的直接依赖：只认包块顶层的依赖段（dependencies / optionalDependencies 等）
-  // 之下的条目。字段名本身（`dependencies:` 这些）与更深一层的 `resolution` / `engines` 不是依赖。
-  const DEP_SECTIONS = /^\s+(dependencies|optionalDependencies|peerDependencies|packageManagerDependencies):\s*$/;
-  let inDeps = false;
-  let depsIndent = -1;
-  for (let i = start + 1; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (/^ {2}\S.*:\s*$/.test(line)) {
-      cur = lockKeyOf(line);
-      edges.set(cur, []);
-      inDeps = false;
-      continue;
+  for (const [key, meta] of Object.entries(parsed?.snapshots ?? {})) {
+    const name = lockKeyOf(key);
+    const deps = edges.get(name) ?? [];
+    for (const section of DEP_SECTIONS) {
+      const block = meta?.[section];
+      if (block === null || typeof block !== "object") continue;
+      for (const dep of Object.keys(block)) deps.push(lockKeyOf(dep));
     }
-    if (cur === null) continue;
-    const indent = line.length - line.trimStart().length;
-    if (inDeps && line.trim().length > 0 && indent <= depsIndent) inDeps = false;
-    if (DEP_SECTIONS.test(line)) {
-      inDeps = true;
-      depsIndent = indent;
-      continue;
-    }
-    if (!inDeps) continue;
-    const m = /^\s+['"]?([^'"\s:(]+)['"]?:\s*/.exec(line);
-    if (m) edges.get(cur)!.push(m[1]);
+    edges.set(name, deps);
   }
   const queue = [...roots];
   while (queue.length > 0) {
