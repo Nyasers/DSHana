@@ -5,7 +5,7 @@
     {
       "path": "src/client/AppFrame.tsx",
       "upstreamSha256": "793b8b4ab8f5c8c9ac7c210922828800abddd525b244600099a81044c40c8611",
-      "deltaSha256": "979ea9142fe6a8b2839fee6931d00901f7a9033848505680c0a8125421c701de"
+      "deltaSha256": "9b13cf616a3001b5e734890cc03d3396517433116beba7d96f9e77a05f772525"
     },
     {
       "path": "src/client/AppFrame.module.css",
