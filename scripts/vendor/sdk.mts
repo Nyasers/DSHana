@@ -37,6 +37,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { argValue, hasFlag } from "../shared/cli-args.mts";
 import { ROOT } from "../shared/root.mts";
 import { compareSemverDesc } from "../shared/semver-order.mts";
 const DEST = path.join(ROOT, "vendor", "hana-app-sdk");
@@ -63,16 +64,6 @@ const TGZ_PACKAGES: Record<string, string> = {
 const SKILL_SDK = path.join("skills", "hana-app-creator", "assets", "sdk");
 const SERVER_SKILL_SDK = path.join("skills2set", "hana-app-creator", "assets", "sdk");
 
-/** --flag value / --flag=value 两种写法。 */
-function arg(name: string): string | null {
-  const argv = process.argv.slice(2);
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === name) return argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : null;
-    if (argv[i].startsWith(`${name}=`)) return argv[i].slice(name.length + 1);
-  }
-  return null;
-}
-
 const sha256 = (file: string) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const head = (h: string) => h.slice(0, 12);
 const rel = (p: string) => path.relative(ROOT, p).replace(/\\/g, "/") || ".";
@@ -93,7 +84,7 @@ function byVersionDesc(a: string, b: string): number {
 }
 
 function findSource(): string {
-  const explicit = arg("--source");
+  const explicit = argValue("--source");
   if (explicit) return path.resolve(explicit);
 
   const serverRoot = path.join(HANA_HOME, "artifacts", "server");
@@ -135,7 +126,7 @@ function reportFollowUps(): void {
 }
 
 function main(): void {
-  const checkOnly = process.argv.includes("--check");
+  const checkOnly = hasFlag("--check");
   const src = findSource();
 
   // 源的完整性：半份快照比没有更坏（写进去就成了"同步过了"的假象）。

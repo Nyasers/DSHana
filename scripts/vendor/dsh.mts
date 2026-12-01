@@ -18,6 +18,7 @@
 //   node scripts/vendor/dsh.mts --check  # 只校验，漂移则 exit 1
 import { execSync } from "node:child_process";
 
+import { hasFlag } from "../shared/cli-args.mts";
 import { ROOT } from "../shared/root.mts";
 import { isDirectRun } from "../shared/run.mts";
 import { dshPin } from "../shared/version.mts";
@@ -84,7 +85,7 @@ export function repair(): void {
 export const dshTask = { kind: "state" as const, name: "vendor", about: ABOUT, inspect, repair };
 
 function main(): void {
-  const checkOnly = process.argv.includes("--check");
+  const checkOnly = hasFlag("--check");
   const diff = inspect();
   if (!diff.length) {
     console.log(`[sync-vendor-dsh] 一致（${ABOUT}）`);
