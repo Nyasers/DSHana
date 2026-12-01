@@ -262,6 +262,17 @@ test("extractRequires：无 factory banner 时不炸、空输入得空表", () =
   assert.deepEqual(extractRequires(null), []);
 });
 
+test("extractRequires：字符串与注释里的同形文本不算依赖", () => {
+  const bundle = `window.__ModuleLoader__.load({ id: "pkg", factory: (r) => { const a = r("react"); const fake = 'r("clsx")'; // r("zustand")
+  return a; } });`;
+  assert.deepEqual(extractRequires(bundle), ["react"]);
+});
+
+test("extractRequires：嵌套函数里同名参数的调用不算依赖", () => {
+  const bundle = 'window.__ModuleLoader__.load({ id: "pkg", factory: (e) => { var a = e("react"); function inner(e) { return e("hidden") } return { a, inner }; } });';
+  assert.deepEqual(extractRequires(bundle), ["react"]);
+});
+
 test("sourceSpecifiers：值导入与 `import type` 分开记，同词以值为准", () => {
   const root = mkdtempSync(join(tmpdir(), "hana-specs-"));
   try {
