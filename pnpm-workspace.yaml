@@ -103,6 +103,9 @@ overrides:
   undici: 8.12.4
   ## GHSA-6prh-2h8m-c8cw
   "@modelcontextprotocol/client": 2.3.1
+  ## GHSA-ghv9-86vm-4v8m
+  # 防止带入方的 ^7.0.5 把 cross-spawn 重新解析回 7.0.x；7.1.x 是修复版
+  "cross-spawn@^7.0.5": 7.1.2
 
 # 打包目标设置
 # >>> pack-targets
