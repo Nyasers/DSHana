@@ -3038,8 +3038,8 @@ packages:
     engines: {node: ^12.0.0 || ^14.0.0 || >=16.0.0}
 
   '@hana/app-sdk@file:vendor/hana-app-sdk/hana-app-sdk.tgz':
-    resolution: {integrity: sha512-mq36wCHoemBHdwJJoSEWb2OSYxZs9ZWxk22W9e0RiKJUxwAvD3ekyyQNJ1nb0SAk91gcILp9HBeFVvAIQC8Ikg==, tarball: file:vendor/hana-app-sdk/hana-app-sdk.tgz}
-    version: 1.5.118-beta
+    resolution: {integrity: sha512-UXBCRKmm3uhccg9wG6CherGUaJOjM3sGuW+3HYxDuCTIHOA+K7/K3Vm7qVzbdtkE61RPQfxqfYDimb5N44aaLw==, tarball: file:vendor/hana-app-sdk/hana-app-sdk.tgz}
+    version: 1.6.16-beta
     peerDependencies:
       react: '>=19'
       react-dom: '>=19'
@@ -3050,18 +3050,18 @@ packages:
         optional: true
 
   '@hana/plugin-components@file:vendor/hana-app-sdk/hana-plugin-components-0.0.0.tgz':
-    resolution: {integrity: sha512-uaysUrVIxzscM3d4CJkNAI2C0fGIr/hRhkRUY+E8PaJDzI8DrDjJTCu/KwbVlLEsH9bZ2vuVYnFhH70Nu7PZIg==, tarball: file:vendor/hana-app-sdk/hana-plugin-components-0.0.0.tgz}
+    resolution: {integrity: sha512-9hp4CkTkodiV9ZtFSYFN/xI84lFMnbTtuZQk1TMVc4OCNTihFMrFjmsS7vb5l2e8enMqe/0e5xtvAu3z22k2Yg==, tarball: file:vendor/hana-app-sdk/hana-plugin-components-0.0.0.tgz}
     version: 0.0.0
     peerDependencies:
       react: '>=19'
       react-dom: '>=19'
 
   '@hana/plugin-protocol@file:vendor/hana-app-sdk/hana-plugin-protocol-0.0.0.tgz':
-    resolution: {integrity: sha512-6eiS/B9gOIe/Xm6vqZffcwY0xpyp7MnHWUqRd+NmlN8zXHWFXa3XgQKGBn7Q7ez/+LPN5PtcE9C414N47jcRBw==, tarball: file:vendor/hana-app-sdk/hana-plugin-protocol-0.0.0.tgz}
+    resolution: {integrity: sha512-cFi5klLt0LPS1409QE58+m/tiQIvgHNavPrBllwQTC5hL9RWnnOuM1AGoTCI0MInzB1VyiULFHC82Lbhqow6Kw==, tarball: file:vendor/hana-app-sdk/hana-plugin-protocol-0.0.0.tgz}
     version: 0.0.0
 
   '@hana/plugin-sdk@file:vendor/hana-app-sdk/hana-plugin-sdk-0.0.0.tgz':
-    resolution: {integrity: sha512-I26Xk07j1tl+gjDLEDMoJiyQchdzugfLiSSLOKh5y2w9bTlOocmRqeqxVxBf+fk0EXzqPKJwX418+bduiLEa4g==, tarball: file:vendor/hana-app-sdk/hana-plugin-sdk-0.0.0.tgz}
+    resolution: {integrity: sha512-8lUQdbL+W0uqmv3XRZ4JJPjN6kZZkZKFAxt/0OZBnOiSu6frqieHlCC+AC3lg30IeY0mm0RZLahGIDxlEz5yTw==, tarball: file:vendor/hana-app-sdk/hana-plugin-sdk-0.0.0.tgz}
     version: 0.0.0
     bundledDependencies:
       - '@hana/plugin-protocol'
