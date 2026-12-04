@@ -28,6 +28,8 @@ export interface TrimRule {
 const SOURCE_RE = /\.(ts|mts|tsx)$/;
 /** 编译产物：判据用它决定同一个包里的源码是不是可以裁。 */
 const PRODUCT_RE = /\.(js|mjs|cjs)$/;
+/** 原生构建的第三方源副本目录（仅对带原生构建描述或预编译产物的包生效）。 */
+const THIRD_PARTY_RE = /(^|\/)third_party\//;
 /** 包根级的许可与清单文件，永远保留（合规与包解析都依赖）。 */
 const KEPT_FILE_RE = /(^|\/)(package\.json|LICENSE|LICENCE|license|NOTICE|NOTICE\.md|THIRD_PARTY_NOTICES\.md)$/;
 
@@ -64,6 +66,22 @@ export const TRIM_RULES: TrimRule[] = [
   {
     name: "快照与夹具",
     test: (p) => /\.snap$/.test(p) || /(^|\/)(__fixtures__|__snapshots__)(\/|$)/.test(p),
+  },
+  {
+    name: "source map",
+    // Node 默认不加载 source map，受管 runtime 也没有 --enable-source-maps：交付树里的 .map
+    // 一次都不会被读。产物里的 sourceMappingURL 注释留在原处也无害（映射不到就静默忽略）。
+    test: (p) => /\.(js|mjs|cjs|css|ts|mts|cts)\.map$/.test(p),
+  },
+  {
+    name: "包内说明文档",
+    // 同测试目录：只认包根。README / CHANGELOG 不参与包解析，运行时不读；许可与清单文件
+    // 由 KEPT_FILE_RE 兜住，不在这条规则的射程内。
+    test: (p) => {
+      const inner = withinPackage(p);
+      if (inner.includes("/")) return false;
+      return /^(readme|changelog|changes|history|contributing)(\.[a-z0-9]+)*$/i.test(inner);
+    },
   },
 ];
 
@@ -120,6 +138,16 @@ export function trimDeliveryTree(pkgDir: string): TrimReport {
     if (pkg) hasProduct.add(pkg);
   }
 
+  // 再扫一遍：哪些包是原生包（带预编译产物或 node-gyp 构建描述）。只有这些包的 third_party/
+  // 才是「供构建用的上游源副本」——运行时加载的是 prebuilds/ 或 build/Release/ 里的成品。
+  const nativePackage = new Set<string>();
+  for (const rel of files) {
+    const inner = withinPackage(rel);
+    if (!/^prebuilds\//.test(inner) && !/(^|\/)(binding\.gyp|binding\.gypi)$/.test(inner)) continue;
+    const pkg = packageOf(rel);
+    if (pkg) nativePackage.add(pkg);
+  }
+
   const bump = (rule: string, bytes: number) => {
     const slot = (report.byRule[rule] = report.byRule[rule] ?? { files: 0, bytes: 0 });
     slot.files += 1;
@@ -133,7 +161,8 @@ export function trimDeliveryTree(pkgDir: string): TrimReport {
     const pkg = packageOf(rel);
     const rule = TRIM_RULES.find((r) => r.test(rel));
     const isSource = SOURCE_RE.test(rel) && pkg !== null && hasProduct.has(pkg);
-    if (!rule && !isSource) continue;
+    const isNativeThirdParty = THIRD_PARTY_RE.test(withinPackage(rel)) && pkg !== null && nativePackage.has(pkg);
+    if (!rule && !isSource && !isNativeThirdParty) continue;
     const abs = join(modules, rel);
     let bytes = 0;
     try {
@@ -142,7 +171,7 @@ export function trimDeliveryTree(pkgDir: string): TrimReport {
       continue;
     }
     fs.removeSync(abs);
-    bump(rule ? rule.name : "包内源码与类型声明", bytes);
+    bump(rule ? rule.name : isNativeThirdParty ? "原生包的第三方构建源" : "包内源码与类型声明", bytes);
   }
 
   return report;

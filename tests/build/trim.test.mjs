@@ -151,3 +151,55 @@ test("node_modules 不存在时返回空报告（不抛）", () => {
     done();
   }
 });
+
+test("source map 与包根说明文档被裁，嵌套同名文档与许可留下", () => {
+  const { dir, done } = fixture();
+  try {
+    sample(dir);
+    put(dir, "node_modules/foo/index.js.map", "{}");
+    put(dir, "node_modules/foo/lib/client.js.map", "{}");
+    put(dir, "node_modules/foo/README.md", "x");
+    put(dir, "node_modules/foo/CHANGELOG.md", "x");
+    put(dir, "node_modules/foo/lib/README.md", "x");
+    trimDeliveryTree(dir);
+    for (const rel of ["node_modules/foo/index.js.map", "node_modules/foo/lib/client.js.map", "node_modules/foo/README.md", "node_modules/foo/CHANGELOG.md"]) {
+      assert.equal(existsSync(join(dir, ...rel.split("/"))), false, `${rel} 应被裁掉`);
+    }
+    for (const rel of ["node_modules/foo/lib/README.md", "node_modules/foo/LICENSE", "node_modules/foo/package.json"]) {
+      assert.equal(existsSync(join(dir, ...rel.split("/"))), true, `${rel} 应保留`);
+    }
+  } finally {
+    done();
+  }
+});
+
+test("原生包的 third_party 被裁，非原生包的同名目录不动", () => {
+  const { dir, done } = fixture();
+  try {
+    put(dir, "node_modules/native/package.json", "{}");
+    put(dir, "node_modules/native/binding.gyp", "{}");
+    put(dir, "node_modules/native/prebuilds/win32-x64/native.node");
+    put(dir, "node_modules/native/third_party/conpty/conpty.dll");
+    put(dir, "node_modules/plain/package.json", "{}");
+    put(dir, "node_modules/plain/index.js");
+    put(dir, "node_modules/plain/third_party/runtime.js");
+    trimDeliveryTree(dir);
+    assert.equal(
+      existsSync(join(dir, "node_modules", "native", "third_party", "conpty", "conpty.dll")),
+      false,
+      "原生包的 third_party 只是构建源，运行时读的是 prebuilds",
+    );
+    assert.equal(
+      existsSync(join(dir, "node_modules", "native", "prebuilds", "win32-x64", "native.node")),
+      true,
+      "预编译产物是运行时要加载的，必须留",
+    );
+    assert.equal(
+      existsSync(join(dir, "node_modules", "plain", "third_party", "runtime.js")),
+      true,
+      "非原生包的 third_party 可能是运行时代码，不按名字裁",
+    );
+  } finally {
+    done();
+  }
+});

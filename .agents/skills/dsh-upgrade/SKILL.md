@@ -97,7 +97,7 @@ git merge-file -p --diff3 packages/dsh/app/<文件> base theirs
 `mirrorTag` 也改成目标版本）。
 
 上游会在 patch 里新增行，而组合层只装了交付面那 133 个包：新行引用了不进的包（MCP 管理器、
-Agent Team、Office 一整套、账号通知面板，以及预置里的 `tool-office`），本地 `verify:bundle`
+Agent Team、Office 一整套、账号通知面板、Sidebar 的文档预览，以及预置里的 `tool-office`），本地 `verify:bundle`
 会报「带 name 的行引用了…但本包 dependencies 里没有它」。按现有惯例把这几行**注释掉**并留一句
 与上游对账的说明，不要直接删（下次跟进对不上号）。
 
