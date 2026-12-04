@@ -1,5 +1,48 @@
 # Changelog
 
+## [1.4.0-rc.1+dsh-0.2.3-alpha.3](https://github.com/Nyasers/DSHana/compare/v1.3.6%2Bdsh-0.2.2-rc.5...v1.4.0-rc.1%2Bdsh-0.2.3-alpha.3) (2026-12-04)
+
+### Features
+
+* **app:** manifest 增加一张 DSHana Standalone 卡，指向 default 面 ([958d00d](https://github.com/Nyasers/DSHana/commit/958d00d7ff29303d896c494480951b73a4edfde3))
+* **bundle:** 带上 MCP 管理器与连接器账号面 ([4c45b18](https://github.com/Nyasers/DSHana/commit/4c45b1817842bdc84968f64f1e4b21802b6de773))
+* **bundle:** 接上 0.2.3 的会话面、动作卡与推荐 ([12d61f8](https://github.com/Nyasers/DSHana/commit/12d61f895c07af32b31081848c173342496f81dc))
+* **session:** reply 排队按 taskId 可寻址——忙时不拒、不丢，等锁在后台 ([6aee600](https://github.com/Nyasers/DSHana/commit/6aee600dafc429caac708f1cdb53b2b687624b50))
+* **tools:** reply 接入插话（mode=steer），不建任务、不进串行队列 ([018952b](https://github.com/Nyasers/DSHana/commit/018952b78fa94b5adacc0d556cc7917fe801d6f2))
+* **ui-layout:** 会话流面接入右列，取出卡只剔除侧栏 ([d90728d](https://github.com/Nyasers/DSHana/commit/d90728dee5ca2a17ce4356bb07d34bf7728c8932))
+
+### Bug Fixes
+
+* **api-remotes:** 补挂新面的 Remote ([d74db2b](https://github.com/Nyasers/DSHana/commit/d74db2bc5327c2b8e17f06887433f48439fda973))
+* **client-build:** 接住直写的 css 导入，主题样式不再整份丢失 ([a6ed2a9](https://github.com/Nyasers/DSHana/commit/a6ed2a91695b20cdc617379b140303c6fc01fa7c))
+* **deps:** tar 升到 8.1.2、ws 升到 8.23.1，清掉三条 high advisory ([cf4bcc8](https://github.com/Nyasers/DSHana/commit/cf4bcc8ece23a983349108c4944c49585ade72fc))
+* **deps:** vendor 线跟到 0.2.3 的预发布批次，补上 token 认证面 ([f48bf16](https://github.com/Nyasers/DSHana/commit/f48bf1657b60785630f0f62570875f7971bfb804))
+* **deps:** ws 升到 8.23.1、cross-spawn 升到 7.1.2，清掉两条新 advisory ([ea9085e](https://github.com/Nyasers/DSHana/commit/ea9085ec727d755be93b3ade919a4b02603b1a79))
+* **dev:** install-local 的确认改走 install-tasks ([13eaaac](https://github.com/Nyasers/DSHana/commit/13eaaacbd08bcc8a053d0b921b685bc5a2dce901))
+* **host:** 0.2.3 的入口 URL 改从 webserver/entry-url 收集 ([fe27399](https://github.com/Nyasers/DSHana/commit/fe27399baa1d0562206fa797b1e83cbef843c8ec))
+* **integrations:** 模块表闸按 loader 口径把 /client 后缀归一化 ([419f859](https://github.com/Nyasers/DSHana/commit/419f859825d88e766cb10ecef5257b2e8be4caa7))
+* **integrations:** 源码扫描允许跨行 import，别把该内联的词留成外部引用 ([714921d](https://github.com/Nyasers/DSHana/commit/714921d1bc32a5d8f3fd01ba935c6cce4639c2be))
+* **overlay:** 归因三处收口，intrinsic 码扩到语法错与重复声明族 ([3f081fd](https://github.com/Nyasers/DSHana/commit/3f081fdff57923a2b469a040e479f5a822ae2af4))
+* **pack:** mcp-manager 不再当排除包 ([07ef312](https://github.com/Nyasers/DSHana/commit/07ef31250b172a4a17190bb523c04e77e486585b))
+* **plugin-manager:** 分体按钮的接缝改用后代选择器 ([1fb2291](https://github.com/Nyasers/DSHana/commit/1fb22914ba726498d3842237b8fd3c0adc934f65))
+* **plugin-manager:** 让添加插件的分体按钮接回去 ([c6410f5](https://github.com/Nyasers/DSHana/commit/c6410f5a00c3ac174163b4b59b28e2392d199700))
+* **runtime:** local-machine 启动带 scope:"app"，修 ReasoningEffortId 裸引用 ([7cdd87f](https://github.com/Nyasers/DSHana/commit/7cdd87fa99119309ba72035d611b69018aab96fe)), closes [#387](https://github.com/Nyasers/DSHana/issues/387)
+* **session:** 排队 reply 的提交前闸口与孤儿对账（审查跟进） ([1bce18e](https://github.com/Nyasers/DSHana/commit/1bce18e9b0e060caeeb43779b69fa8349dc23a34))
+* **session:** 排队回执带上会话目录，卡片不再少一行 ([74255a0](https://github.com/Nyasers/DSHana/commit/74255a0d581f55ab292a09e3e76c8c249ad643a2))
+* **session:** 同会话有活时 queue 立即拒，不再硬等 30s 后静默丢消息 ([1b10bae](https://github.com/Nyasers/DSHana/commit/1b10bae94e2d665a7e8c252b2eb89869ed09056e))
+* **ui-layout:** FP 面也挂 shell.overlay，右键菜单在功能面板里恢复 ([706230b](https://github.com/Nyasers/DSHana/commit/706230b08737802b397490e399461d1db3de6b0c))
+* **ui-session:** 整幅面也参与会话选中同步，主卡切会话能传过去 ([a325c84](https://github.com/Nyasers/DSHana/commit/a325c84a81c23d8388cbeaeb2134c2351f3d04cd))
+
+### Performance Improvements
+
+* **app:** 打开 usedExports，app 域产物 613 KB → 280 KB ([7425cc2](https://github.com/Nyasers/DSHana/commit/7425cc2eec7cddb3168e5b3ae7299e5479455a89))
+* **build:** 交付面压缩器全换 RS 工具链，最后三个纯 JS 依赖下台 ([9189869](https://github.com/Nyasers/DSHana/commit/9189869c173b6275322f4457e2be6f1c6704443c))
+* **build:** app 域与 cordis service 半换到 rolldown，仓内构建链只剩一处 rspack ([09d7d2f](https://github.com/Nyasers/DSHana/commit/09d7d2f4738d19e1e3f9a8f820d129d4c789400c)), references [oxc-project/oxc#9170](https://github.com/oxc-project/oxc/issues/9170)
+* **host:** 中继缓冲换成块队列，大帧搬运不再随块数退化成 O(n²) ([2f91f79](https://github.com/Nyasers/DSHana/commit/2f91f799a7f631f23bc5ac913cf3f56659db242f))
+* **pack:** 交付面多裁三类冗余并移出文档预览，包体减 6.8 MB ([89d0ebf](https://github.com/Nyasers/DSHana/commit/89d0ebf95bdd4adf12a8d6ac8eb401583e289096))
+* **ui:** 打开 ui 域的 usedExports，JS 1313.5 → 1281.2 KB ([2a383d7](https://github.com/Nyasers/DSHana/commit/2a383d7da6f35864f9538699761537bb66672b0b))
+* **ui:** ui 域构建从 rspack 换到 rolldown，JS 1281 → 890 KB ([da1040a](https://github.com/Nyasers/DSHana/commit/da1040a4cc840fb4f5d13d055da6e2716811b37c))
+
 ## [1.3.6+dsh-0.2.2-rc.5](https://github.com/Nyasers/DSHana/compare/v1.3.5%2Bdsh-0.2.2-rc.4...v1.3.6%2Bdsh-0.2.2-rc.5) (2026-11-20)
 
 ## [1.3.5+dsh-0.2.2-rc.4](https://github.com/Nyasers/DSHana/compare/v1.3.4%2Bdsh-0.2.2-rc.3...v1.3.5%2Bdsh-0.2.2-rc.4) (2026-11-18)
