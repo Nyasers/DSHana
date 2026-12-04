@@ -15,7 +15,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { assertAbsoluteSessionCwd, sessionCwdRejection, normalizeSteer, steerRefusal, steerRuntimeRefusalText } from "@dshana/session/session-run.ts";
+import { assertAbsoluteSessionCwd, sessionCwdRejection, normalizeSteer, steerRefusal, steerRuntimeRefusalText, busyQueueRefusalText, submitDshTask } from "@dshana/session/session-run.ts";
+import { enterSessionTurn } from "@dshana/session/session-serialize.ts";
 
 // 路径的「绝对」是平台语义：/srv/work 在两边都算绝对，盘符路径只在 Windows 上算。
 test("绝对路径放过", () => {
@@ -125,4 +126,29 @@ test("steer 可行性：runtime 不在跑就直接拒（不为了拒一句插话
   assert.match(msg, /cannot steer/);
   assert.match(msg, /idle/, "要把当前阶段写出来，否则排查只能猜");
   assert.match(msg, /plain reply/, "runtime 不在跑 = 没有可以并进去的轮次，剩下的就是另起一轮");
+});
+
+// ---- queue 的准入：同会话有活就立即拒，不进去硬等 ----
+// 实测过的代价：硬等会撞 30s 回调上限，被掐断的那条连宿主任务记录都没建出来，消息静默丢掉。
+test("busyQueueRefusalText：说清代价并指向 steer", () => {
+  const msg = busyQueueRefusalText(SID);
+  assert.match(msg, /cannot queue/);
+  assert.ok(msg.includes(SID), "要写清是哪条会话");
+  assert.match(msg, /30 s callback limit/, "拒的理由是回调上限，不是“慢一点”");
+  assert.match(msg, /never land/, "要说清消息会丢，不是只延迟");
+  assert.match(msg, /mode=steer/, "指给可执行的下一步");
+});
+
+test("submitDshTask：同会话已占着锁 ⇒ send 在取锁前就被拒（不会等到超时）", () => {
+  const sid = "session-11111111-2222-3333-4444-555555555555";
+  const release = enterSessionTurn(sid); // 模拟“前一条还在跑”
+  try {
+    assert.throws(
+      () => submitDshTask({ action: "send", input: { task: "补一句", sessionId: sid }, callToken: "tok" }),
+      /cannot queue/,
+      "有活还硬发只能等，而等会丢消息——所以准入要在建 ready 之前就拒",
+    );
+  } finally {
+    release();
+  }
 });

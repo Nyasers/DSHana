@@ -29,12 +29,15 @@
 // 插话（工具面 reply mode=steer）是另一条更短的路：submitDshSteer 不建宿主任务、不进
 // 串行队列、不带模型选择，只做 session/list 判 running → session/prompt(mode:steer)。
 // 理由与代价写在那个函数的注释里（一条：锁拿到终态才放，排队等锁就永远插不进正在跑的那一轮）。
+//
+// send 还有一道前置准入：同会话的锁已占着（前一条还没到终态）就立即拒，不进去硬等——
+// 硬等会撞 30s 回调上限并静默丢消息（实机验过），见 busyQueueRefusalText。
 import { isAbsolute } from "node:path";
 import { appCtx, appDataDir } from "@dshana/runtime/app-runtime.ts";
 import { ensureManagedRuntime, managedRuntimeState } from "@dshana/runtime/managed-runtime.ts";
 import { nextRpcId } from "@dshana/shared/rpc-envelope.ts";
 import { isValidSessionId, dshMetadataFor, isTerminalTaskStatus } from "@dshana/shared/task-binding.ts";
-import { withSessionTurn, enterSessionTurn } from "./session-serialize.ts";
+import { withSessionTurn, enterSessionTurn, isSessionTurnBusy } from "./session-serialize.ts";
 import { callerPlanDeps, resolveCallerPlan } from "@dshana/models/caller-model.ts";
 import { serviceBase } from "@dshana/runtime/service-base.ts";
 import { rpcViaControl, invokeControl } from "@dshana/runtime/controller.ts";
@@ -152,6 +155,21 @@ export function steerRuntimeRefusalText(phase: string): string {
   return (
     "cannot steer: the managed runtime is not up (phase " + String(phase || "unknown") + "), so no turn of this session can be running. " +
     "Send it as a plain reply — that starts the runtime and appends a new turn under a new task."
+  );
+}
+
+/**
+ * queue（send）碰到同会话串行锁时的拒绝理由。
+ *
+ * 为什么拒而不是等：锁持有到前一个任务终态，而工具回调只有 30 秒。实测（真机）等了 30 秒后被
+ * 掐断的那条消息**不会落地**——它在锁后面还没走到建任务那一步，放弃后连宿主任务记录都没有，
+ * 模型手上只剩一条超时错。把这件事换成一句立刻可执行的错误（并指向 steer），才不会静默丢话。
+ */
+export function busyQueueRefusalText(sessionId: string): string {
+  return (
+    "cannot queue: session " + String(sessionId || "") + " already has a submission in flight (its previous task has not reached a terminal state). " +
+    "A queued reply waits for that turn before its prompt is even submitted, and a tool call that waits hits the host's 30 s callback limit first — the message would never land. " +
+    "Use mode=steer to join the turn that is running now, or retry once it finishes."
   );
 }
 
@@ -460,6 +478,16 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
   const parsed = normalizeCreateSend({ action, input });
   // 只验 create：send 的 cwd 沿用会话已有值，而那一刻的目录在建立会话时已经验过
   if (parsed.action === "create") assertAbsoluteSessionCwd(parsed.cwd);
+
+  // send 的准入：同会话已有提交占着队列 ⇒ 现在提交只能等，而等会撞 30s 回调上限并静默丢掉这条
+  // 消息（实测：被掐断的提交连宿主任务记录都没建出来）。锁本身就是这个判据——它是「这条会话有
+  // 活着的工作单元」的占位，不必再问 DSH。以本地事实为准的理由：先问 DSH 再提交的窗口里锁也可能
+  // 被抢，而本地锁与“会不会等”是同一个人写的同一件事。宁可偶尔多拒一次（一句 retry 就回来），
+  // 也不静默丢消息。
+  if (parsed.action === "send" && isSessionTurnBusy(parsed.sessionId)) {
+    throw new Error(busyQueueRefusalText(parsed.sessionId));
+  }
+
   const ctx = appCtx();
   const dataDir = appDataDir();
   if (!ctx || !dataDir) {
