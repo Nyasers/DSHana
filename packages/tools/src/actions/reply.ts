@@ -83,8 +83,8 @@ export async function run(input: ReplyInput, ctx: ToolCtx, deps?: SubmitDeps): P
   // 调用方它手上有哪个句柄、什么时候会真的跑起来、以及怎么把它拭掉。
   const queued = loc.status === "queued";
   const text = queued
-    ? "已登记为排队（reply）：前一轮还在跑，这条消息先建成任务（taskId " + loc.taskId + "，sessionId " + sid + "，rpcId " + rpc +
-      "），回执不等提交就返回——避免回调窗口把消息丢掉。那一轮结束后自动提交，结果仍按 " + loc.delivery +
+    ? "已登记为排队（reply）：前面的提交还没跑完，这条消息先建成任务（taskId " + loc.taskId + "，sessionId " + sid + "，rpcId " + rpc +
+      "），回执不等提交就返回——避免回调窗口把消息丢掉。前面的提交跑完后自动提交，结果仍按 " + loc.delivery +
       " 档投递回本会话；要看状态或结论用 dshana action=get（taskId " + loc.taskId + "），不想让它发了用 close（排队中被取消的在提交前作废）。"
     : "已向 DSH 子代理续发消息（reply）：taskId " + loc.taskId + "，sessionId " + sid + "，rpcId " + rpc +
       (loc.cwd ? "，cwd " + loc.cwd : "") +

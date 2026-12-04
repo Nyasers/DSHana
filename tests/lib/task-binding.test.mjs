@@ -76,6 +76,25 @@ test("taskBindingOf：没有绑定 / 记录畸形 → null（不是抛出）", (
   assert.equal(taskBindingOf(rec({ taskId: undefined })), null, "没有 taskId 不是绑定");
 });
 
+// 排队中的 reply：只有 queuedFor，没有 sessionId。这是「句柄可寻址、但桥不认领」的轴心。
+test("taskBindingOf：只有 queuedFor 也算绑定，但 dshSessionId 为空", () => {
+  const b = taskBindingOf({ taskId: "t-q", status: "running", metadata: { dsh: { queuedFor: SID, rpcId: "r_q" } } });
+  assert.ok(b, "排队记录也要能按 taskId 解析（get/close 靠它）");
+  assert.equal(b.dshSessionId, "", "未绑定：桥按 sessionId 归因，空串就不认领");
+  assert.equal(b.queuedFor, SID, "排队坐标单独一格");
+  assert.equal(b.rpcId, "r_q");
+});
+
+test("taskBindingOf：只有 sessionId → queuedFor 为 null；两者都有 → 以 sessionId 为准", () => {
+  assert.equal(taskBindingOf(rec()).queuedFor, null, "已绑定的记录不带排队坐标");
+  const both = taskBindingOf({
+    taskId: "t-b",
+    status: "running",
+    metadata: { dsh: { sessionId: SID, queuedFor: "session-99999999-2222-3333-4444-555555555555" } },
+  });
+  assert.equal(both.dshSessionId, SID, "绑定成立后以 sessionId 为准（排队标记残留也不干扰）");
+});
+
 test("taskBindingOf：cancel 标记只认带数字 at 的对象", () => {
   const marked = taskBindingOf(rec({ metadata: { dsh: { sessionId: SID, cancel: { at: 7, reason: "timeout" } } } }));
   assert.deepEqual(marked.cancel, { at: 7, reason: "timeout", rpcAccepted: false });
@@ -145,6 +164,15 @@ test("bySession：命中 / 未命中（未命中 = 无绑定，不抛）", async
   assert.equal(await index.bySession(OTHER), null, "没有绑定返回 null");
   assert.equal(await index.bySession("bad-id"), null, "畸形会话 id 不去宿主查");
   assert.equal(tasks.calls.list, 1);
+});
+
+// 这是「两座桥不认领排队任务」的机制保证：索引只收有 sessionId 的记录。
+test("bySession：排队中的 reply（只有 queuedFor）进不了索引，不会被当成会话的当前任务", async () => {
+  const queued = { taskId: "t-q", status: "running", createdAt: 2, metadata: { dsh: { queuedFor: SID, rpcId: "r_q" } } };
+  const tasks = fakeTasks([queued]);
+  const index = createTaskBindingIndex(tasks);
+  assert.equal(await index.bySession(SID), null, "没绑定就不归到会话头上（桥/身份判定都读这个索引）");
+  assert.equal((await index.byTask("t-q"))?.queuedFor, SID, "按 taskId 仍能读到它（句柄路径要能用）");
 });
 
 test("bySession：短 TTL 内共用一次宿主往返；fresh 强制重建", async () => {

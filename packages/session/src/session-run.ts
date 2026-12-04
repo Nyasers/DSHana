@@ -30,8 +30,8 @@
 // 串行队列、不带模型选择，只做 session/list 判 running → session/prompt(mode:steer)。
 // 理由与代价写在那个函数的注释里（一条：锁拿到终态才放，排队等锁就永远插不进正在跑的那一轮）。
 //
-// send 还有一道前置准入：同会话的锁已占着（前一条还没到终态）就立即拒，不进去硬等——
-// 硬等会撞 30s 回调上限并静默丢消息（实机验过），见 busyQueueRefusalText。
+// send 遇到同会话已有的提交时不再硬等（硬等会撞 30s 回调上限并把消息静默丢掉，实机验过）：
+// 任务先建、回执先回（status=queued），prompt 在锁后面等，见 runQueuedSend。
 import { isAbsolute } from "node:path";
 import { appCtx, appDataDir } from "@dshana/runtime/app-runtime.ts";
 import { ensureManagedRuntime, managedRuntimeState } from "@dshana/runtime/managed-runtime.ts";
@@ -724,7 +724,26 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
       //    执行超时与审批超时也随它下传（受管 runtime 读不到 App settings；0 = 宿主不自动拒绝）。
       //    写全量 dsh 对象：tasks.update 的 metadata 是整体替换还是浅合并，宿主契约没写死，
       //    给全量在两种语义下都正确。写失败抛错——绑定没落地 = 任务拿不到结果，不能当没事。
+      //
+      //    排队路径的 base 必须现读：任务是在进锁之前建的，`task` 是那一刻的快照，而等锁这段时间里
+      //    可能有人写了取消标记（close）或直接把它抹了（用户按停止）。拿旧快照当 base 去写全量
+      //    dsh，恰好会把那枚标记抹掉，于是“已取消”的消息照样发出去——这是提交前最后一道闸，不能省。
       const rpcId = pre ? pre.rpcId : nextRpcId();
+      if (pre) {
+        let fresh: any = null;
+        try {
+          fresh = await ctx.tasks.get(taskId);
+        } catch (e) {
+          throw new Error("queued reply: host task record is unreadable at submit time (" + errText(e) + ")");
+        }
+        const why = queuedCancelReason(fresh);
+        if (why) {
+          logLine(log, "[dsh-session] 排队中的 reply 在提交前被作废（" + why + "）task=" + taskId);
+          if (fresh && !isTerminalTaskStatus((fresh as any).status)) await settleCancelledTask(ctx, taskId, why, log);
+          return null;
+        }
+        if (fresh) task = fresh;
+      }
       const timeoutSec = resolveTaskTimeoutSec(parsed.timeoutSec);
       const approvalTimeoutMs = resolveApprovalTimeoutMs();
       const back = await ctx.tasks.update(taskId, {
@@ -850,8 +869,7 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
   return { promise, ready };
 }
 
-/** 插话定位键（没有任务：这条消息并进别人那一轮）。 */
-export interface DshSteerLoc {
+/** 插话定位键（没有任务：这条消息并进别人那一轮）。 */export interface DshSteerLoc {
   sessionId: string;
   rpcId: string;
   /** 会话的工作目录（取自会话列表；卡片与回执用它定位）。 */
@@ -927,4 +945,43 @@ export async function submitDshSteer({
   }
   logLine(log, "[dsh-session] 插话已提交（steer）session=" + parsed.sessionId + " rpcId=" + rpcId);
   return { sessionId: parsed.sessionId, rpcId, cwd: row && typeof row.cwd === "string" && row.cwd ? row.cwd : null };
+}
+
+/**
+ * 开机对账：把上一个进程留下的「排到一半」的 reply 结算掉。
+ *
+ * 排队中的 reply 靠本进程里一条后台链等锁提交；进程一没（重启 / 重载 / 崩），那条链就没了，而任务
+ * 已经建出来了——于是它永远停在非终态，界面上是一条永远在跑的任务，也不会有人来提交它。
+ *
+ * 开机时不可能有合法的排队链（都在上一个进程里），所以「只有 queuedFor、没有 sessionId、且非终态」
+ * 就是孤儿，直接 cancel。fail-open：列表读不到就跳过（下次开机再收），单条失败不拖累其它。
+ *
+ * @returns 本次结算的条数（日志与诊断用）
+ */
+export async function cancelOrphanQueuedReplies(ctx, log): Promise<number> {
+  const tasks = ctx && ctx.tasks;
+  if (!tasks || typeof tasks.list !== "function") return 0;
+  let rows: any[] = [];
+  try {
+    const listed = await tasks.list();
+    rows = Array.isArray(listed) ? listed : [];
+  } catch (e) {
+    log?.warn?.("[dshana] 开机对账：宿主任务列表读不到，跳过（" + errText(e) + "）");
+    return 0;
+  }
+  let settled = 0;
+  for (const rec of rows) {
+    if (!rec || typeof rec !== "object") continue;
+    const binding = taskBindingOf(rec);
+    if (!binding || binding.dshSessionId || !binding.queuedFor) continue; // 已绑定 / 不是排队记录
+    if (isTerminalTaskStatus((rec as any).status)) continue;
+    try {
+      await tasks.cancel(rec.taskId, "orphaned queued reply: the App process that would have submitted it is gone");
+      settled += 1;
+    } catch (e) {
+      log?.warn?.("[dshana] 开机对账：结算 " + rec.taskId + " 失败（" + errText(e) + "）");
+    }
+  }
+  if (settled > 0) log?.info?.("[dshana] 开机对账：已把 " + settled + " 条排队中的 reply 结算掉");
+  return settled;
 }

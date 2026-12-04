@@ -15,7 +15,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { assertAbsoluteSessionCwd, sessionCwdRejection, normalizeSteer, steerRefusal, steerRuntimeRefusalText, queuedCancelReason } from "@dshana/session/session-run.ts";
+import { assertAbsoluteSessionCwd, sessionCwdRejection, normalizeSteer, steerRefusal, steerRuntimeRefusalText, queuedCancelReason, cancelOrphanQueuedReplies } from "@dshana/session/session-run.ts";
 
 // 路径的「绝对」是平台语义：/srv/work 在两边都算绝对，盘符路径只在 Windows 上算。
 test("绝对路径放过", () => {
@@ -144,4 +144,30 @@ test("queuedCancelReason：取消标记或宿主已终结 ⇒ 不再提交", () 
     "close 写的标记 = 不发了",
   );
   assert.equal(queuedCancelReason(rec({ queuedFor: SID, rpcId: "r1" })), null, "还该发就返回 null");
+});
+
+// ---- 开机对账：上一个进程留下的排队任务是孤儿 ----
+test("cancelOrphanQueuedReplies：只收「只有 queuedFor、非终态」的那几条", async () => {
+  const rows = [
+    { taskId: "bound", status: "running", metadata: { dsh: { sessionId: SID } } },
+    { taskId: "queued-live", status: "running", metadata: { dsh: { queuedFor: SID } } },
+    { taskId: "queued-dead", status: "canceled", metadata: { dsh: { queuedFor: SID } } },
+    { taskId: "no-dsh", status: "running", metadata: {} },
+  ];
+  const cancelled = [];
+  const ctx = { tasks: { list: async () => rows, cancel: async (id) => { cancelled.push(id); return {}; } } };
+  const n = await cancelOrphanQueuedReplies(ctx, { info() {}, warn() {} });
+  assert.equal(n, 1, "只有那条孤儿被结算");
+  assert.deepEqual(cancelled, ["queued-live"], "已绑定的、已终态的、没有 dsh 的都不动");
+});
+
+test("cancelOrphanQueuedReplies：任务列表读不到就跳过（fail-open，不拖垮开机）", async () => {
+  const ctx = {
+    tasks: {
+      list: async () => { throw new Error("host down"); },
+      cancel: async () => { throw new Error("不该走到这里"); },
+    },
+  };
+  const n = await cancelOrphanQueuedReplies(ctx, { info() {}, warn() {} });
+  assert.equal(n, 0);
 });
