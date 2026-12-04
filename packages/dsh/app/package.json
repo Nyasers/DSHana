@@ -103,7 +103,6 @@
     "@deepseek-ai/dsh-client-ui-shortcuts": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-client-ui-sidebar": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-client-ui-sidebar-browser": "0.2.3-alpha.3",
-    "@deepseek-ai/dsh-client-ui-sidebar-documentpreview": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-client-ui-sidebar-files": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-client-ui-sidebar-right": "0.2.3-alpha.3",
     "@deepseek-ai/dsh-client-ui-sidebar-terminal": "0.2.3-alpha.3",

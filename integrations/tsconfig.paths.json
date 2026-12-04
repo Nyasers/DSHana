@@ -796,12 +796,10 @@
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-client-ui-sidebar-browser"
       ],
       "@deepseek-ai/dsh-client-ui-sidebar-documentpreview": [
-        "../vendor/deepseek-harness/packages/client/ui-sidebar-documentpreview/src/index.ts",
-        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview"
+        "../vendor/deepseek-harness/packages/client/ui-sidebar-documentpreview/src/index.ts"
       ],
       "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client": [
-        "../vendor/deepseek-harness/packages/client/ui-sidebar-documentpreview/src/client/index.ts",
-        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview"
+        "../vendor/deepseek-harness/packages/client/ui-sidebar-documentpreview/src/client/index.ts"
       ],
       "@deepseek-ai/dsh-client-ui-sidebar-files": [
         "../vendor/deepseek-harness/packages/client/ui-sidebar-files/src/index.ts",

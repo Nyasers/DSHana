@@ -25,11 +25,15 @@
 import { constants as zlibConstants, zstdCompress } from "node:zlib";
 
 import { ChunkWindow, MUX_CHUNK_BYTES, MUX_CHUNK_WINDOW, decodeMuxControlFrame, encodeChunk, sliceBytes } from "@dshana/shared/mux-chunks.ts";
+import { ByteQueue } from "./byte-queue.ts";
 import { OPCODE, framePayload, readFrameHeader, serializeFrame, type WsFrameHeader } from "./ws-frames.ts";
 
 const OP_CONTINUATION = OPCODE.CONTINUATION;
 const OP_BINARY = OPCODE.BINARY;
 const OP_CLOSE = OPCODE.CLOSE;
+
+/** 一帧头最长多少字节：2 字节基础头 + 8 字节扩展长度 + 4 字节掩码键。探针按这个上限取。 */
+const MAX_FRAME_HEADER = 14;
 
 /** 需要解掩码检查控制帧的最大长度（回执帧只有 9 字节；留一点余量）。 */
 const CONTROL_PROBE_BYTES = 32;
@@ -75,6 +79,8 @@ interface CompleteMessage {
   bytes: number;
   /** 单帧且未掩码时的整帧原文（优先原样转发，保持字节级不变）。 */
   raw: Buffer | null;
+  /** raw 非空时 payload 在 raw 里的起始偏移（= 帧头长度）；raw 为空时无效。 */
+  payloadOffset: number;
 }
 
 /** 把掩码帧的载荷解出来（只用于小帧的控制帧探针）。 */
@@ -104,13 +110,16 @@ export function startFrameRelay(opts: MuxRelayOptions): { dispose(): void } {
 
   let handshakeDone = false;
   let handshake: Buffer = Buffer.alloc(0);
-  let upstreamBuffer: Buffer = Buffer.alloc(0);
+  // 两个方向都走队列：收一块拼一次是 O(n·m) 拷贝（见 byte-queue.ts 头注），大帧会把它放大成秒级。
+  const upstreamQueue = new ByteQueue();
+  const clientQueue = new ByteQueue();
 
   // 正在组装的数据消息 + 待切分的完整消息队列（控制帧不走队列，立即转发）
   let messageOpcode: number | null = null;
   let messageParts: Buffer[] = [];
   let messageBytes = 0;
   let wholeFrame: Buffer | null = null;
+  let wholeFrameOffset = 0;
   const pending: CompleteMessage[] = [];
   let draining = false;
 
@@ -140,7 +149,9 @@ export function startFrameRelay(opts: MuxRelayOptions): { dispose(): void } {
       await writeClient(message.raw ?? serializeFrame(message.opcode, Buffer.concat(message.parts)));
       return;
     }
-    const body = Buffer.concat(message.parts);
+    const body = message.raw
+      ? message.raw.subarray(message.payloadOffset)
+      : Buffer.concat(message.parts);
     let payload = new Uint8Array(body.buffer, body.byteOffset, body.length);
     let compressed = false;
     // 只压文本消息：mux 帧都是 JSON 文本，二进制帧不属这个语义。
@@ -184,10 +195,11 @@ export function startFrameRelay(opts: MuxRelayOptions): { dispose(): void } {
   const consumeUpstream = (): void => {
     for (;;) {
       if (disposed) return;
-      const frame = readFrameHeader(upstreamBuffer);
-      if (frame === null || upstreamBuffer.length < frame.totalLength) return;
-      const raw = upstreamBuffer.subarray(0, frame.totalLength);
-      upstreamBuffer = upstreamBuffer.subarray(frame.totalLength);
+      const probe = upstreamQueue.peek(Math.min(upstreamQueue.length, MAX_FRAME_HEADER));
+      if (probe === null) return;
+      const frame = readFrameHeader(probe);
+      if (frame === null || upstreamQueue.length < frame.totalLength) return;
+      const raw = upstreamQueue.take(frame.totalLength);
 
       if (frame.opcode >= OP_CLOSE) {
         writeClient(Buffer.from(raw)).catch(() => { finish("回写控制帧失败"); });
@@ -202,12 +214,19 @@ export function startFrameRelay(opts: MuxRelayOptions): { dispose(): void } {
       } else {
         if (messageOpcode !== null) { messageOpcode = null; messageParts = []; messageBytes = 0; wholeFrame = null; }
         messageOpcode = frame.opcode;
-        messageParts = [Buffer.from(raw.subarray(frame.headerLength))];
         messageBytes = frame.payloadLength;
-        wholeFrame = frame.fin && !frame.masked ? Buffer.from(raw) : null;
+        if (frame.fin && !frame.masked) {
+          // 单帧整消息：整帧原文就是交付物，payload 不再另拷一份（大 snapshot 走这条）。
+          messageParts = [];
+          wholeFrame = raw;
+          wholeFrameOffset = frame.headerLength;
+        } else {
+          messageParts = [Buffer.from(raw.subarray(frame.headerLength))];
+          wholeFrame = null;
+        }
       }
       if (frame.fin) {
-        pending.push({ opcode: messageOpcode, parts: messageParts, bytes: messageBytes, raw: wholeFrame });
+        pending.push({ opcode: messageOpcode, parts: messageParts, bytes: messageBytes, raw: wholeFrame, payloadOffset: wholeFrame ? wholeFrameOffset : 0 });
         messageOpcode = null;
         messageParts = [];
         messageBytes = 0;
@@ -218,14 +237,14 @@ export function startFrameRelay(opts: MuxRelayOptions): { dispose(): void } {
   };
 
   /** 客户端 → 上游：回执就地吃掉，其余原样转发（同步，保证顺序）。 */
-  let clientBuffer: Buffer = Buffer.alloc(0);
   const consumeClient = (): void => {
     for (;;) {
       if (disposed) return;
-      const frame = readFrameHeader(clientBuffer);
-      if (frame === null || clientBuffer.length < frame.totalLength) return;
-      const raw = clientBuffer.subarray(0, frame.totalLength);
-      clientBuffer = clientBuffer.subarray(frame.totalLength);
+      const probe = clientQueue.peek(Math.min(clientQueue.length, MAX_FRAME_HEADER));
+      if (probe === null) return;
+      const frame = readFrameHeader(probe);
+      if (frame === null || clientQueue.length < frame.totalLength) return;
+      const raw = clientQueue.take(frame.totalLength);
       if (frame.payloadLength > CLIENT_FRAME_MAX) { finish("客户端帧过大"); return; }
 
       if (frame.opcode === OP_BINARY && frame.payloadLength <= CONTROL_PROBE_BYTES) {
@@ -252,7 +271,7 @@ export function startFrameRelay(opts: MuxRelayOptions): { dispose(): void } {
       if (disposed) return;
       handshakeDone = true;
       if (rest.length > 0) {
-        upstreamBuffer = Buffer.concat([upstreamBuffer, Buffer.from(rest)]);
+        upstreamQueue.push(Buffer.from(rest));
         consumeUpstream();
       }
     });
@@ -265,12 +284,12 @@ export function startFrameRelay(opts: MuxRelayOptions): { dispose(): void } {
       consumeHandshake();
       return;
     }
-    upstreamBuffer = Buffer.concat([upstreamBuffer, data]);
+    upstreamQueue.push(data);
     consumeUpstream();
   });
   clientSocket.on("data", (data: Buffer) => {
     if (disposed) return;
-    clientBuffer = Buffer.concat([clientBuffer, data]);
+    clientQueue.push(data);
     consumeClient();
   });
   for (const [socket, label] of [[clientSocket, "client"], [upstreamSocket, "upstream"]]) {

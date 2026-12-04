@@ -382,10 +382,12 @@
     # - id: skill-office
     #   name: '@deepseek-ai/dsh-skill-office'
 
-    # The right Sidebar's document tab: bounded file reads with selectable
-    # Markdown, code, HTML, PDF, Office, and plain-text renderers.
-    - id: ui-sidebar-documentpreview
-      name: '@deepseek-ai/dsh-client-ui-sidebar-documentpreview'
+    # 文档预览（PDF / Excel / Office 一整套）：包体 12 MiB，本形态不带，dependencies 里也一并
+    # 摘掉；注释保留供上游对账。ui-chat 的 dsh.client.inject 里仍列着它，模块图里没有这一行
+    # 只会跳过（client/modules 的 arriveGraphRow），不阻塞 chat 自身的注入；chat 的 fiber
+    # inject 列表也没有 documentPreviews，所以不会挂起。代价是压缩预览与 Sidebar 的文档 tab。
+    # - id: ui-sidebar-documentpreview
+    #   name: '@deepseek-ai/dsh-client-ui-sidebar-documentpreview'
 
     # Web profiles opt in; Desktop retains sandboxed HTTP(S) Browser tabs.
     - id: ui-sidebar-browser
