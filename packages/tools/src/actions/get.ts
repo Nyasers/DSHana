@@ -28,7 +28,7 @@ import { rpcViaControl } from "@dshana/runtime/controller.ts";
 import { resolveTarget } from "../shared/target.ts";
 import { taskId, sessionId } from "../shared/fields.ts";
 // sessionId 形态与句柄解析同源（task-binding 的 SESSION_ID_RE），本文件不再自带一份正则。
-import { SESSION_ID_RE } from "@dshana/shared/task-binding.ts";
+import { SESSION_ID_RE, isTerminalTaskStatus } from "@dshana/shared/task-binding.ts";
 import type { ToolCtx } from "@dshana/shared/host.ts";
 import type { ToolInputBase } from "../shared/types.ts";
 import type { ToolResult } from "@dshana/session/tool-result.ts";
@@ -42,6 +42,33 @@ export const fields = { taskId, sessionId };
 /** 动作入口：句柄优先（taskId）→ 解析出 DSH 会话并校验归属；sessionId 为显式凭证路径。 */
 export async function run(input: ToolInputBase, ctx: ToolCtx): Promise<ToolResult> {
   const target = await resolveTarget(input, ctx);
+  // 排队中的 reply：DSH 里还没有它自己的轮次。直接读会话会把**前一轮**当成它的结论，
+  // 所以这里显式停下，不拿别人的轮次充它的。
+  if (target.queued) {
+    // 排队中还要分清两件事：还在等（非终态）与已经作废（close 过、或宿主抹了）。后者说“等它跑完”
+    // 就是让人白等——所以先问任务状态。
+    const terminal = isTerminalTaskStatus(target.taskStatus);
+    const text = terminal
+      ? "这条 reply 没有提交就结束了（taskId " + String(target.taskId || "") + "，宿主任务状态 " + target.taskStatus +
+        "）：它一直在排队，轮到自己之前就被取消/终了，所以从来没有自己的轮次可读。"
+      : "这条 reply 还在排队（taskId " + String(target.taskId || "") + "，sessionId " + target.sessionId +
+        "）：前一轮还没结束，它的 prompt 尚未提交，所以没有自己的轮次可读。等它提交并跑完后再来读，或用 close 把它拭回去。";
+    return {
+      ok: false,
+      error: text,
+      content: [{ type: "text", text }],
+      details: {
+        dsh: {
+          action: "get",
+          sessionId: target.sessionId,
+          taskId: target.taskId || undefined,
+          ok: false,
+          queued: true,
+          taskStatus: target.taskStatus || undefined,
+        },
+      },
+    };
+  }
   return readConclusion(target.sessionId, ctx);
 }
 

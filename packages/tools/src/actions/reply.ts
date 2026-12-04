@@ -79,11 +79,17 @@ export async function run(input: ReplyInput, ctx: ToolCtx, deps?: SubmitDeps): P
   const loc = await ready;
   const sid = String(loc.sessionId || target.sessionId);
   const rpc = String(loc.rpcId || "");
-  const text =
-    "已向 DSH 子代理续发消息（reply）：taskId " + loc.taskId + "，sessionId " + sid + "，rpcId " + rpc +
-    (loc.cwd ? "，cwd " + loc.cwd : "") +
-    "。任务在后台执行，完成/失败按 " + loc.delivery + " 档投递回本会话（下一个输入点自动贴回，不必为等结果结束回合）；要看执行过程或最终结论用 dshana action=get（taskId " +
-    loc.taskId + "）。";
+  // 排队：任务已建、回执先回，提交在锁后面等。回执不能再说“任务在后台执行”——要告诉
+  // 调用方它手上有哪个句柄、什么时候会真的跑起来、以及怎么把它拭掉。
+  const queued = loc.status === "queued";
+  const text = queued
+    ? "已登记为排队（reply）：前一轮还在跑，这条消息先建成任务（taskId " + loc.taskId + "，sessionId " + sid + "，rpcId " + rpc +
+      "），回执不等提交就返回——避免回调窗口把消息丢掉。那一轮结束后自动提交，结果仍按 " + loc.delivery +
+      " 档投递回本会话；要看状态或结论用 dshana action=get（taskId " + loc.taskId + "），不想让它发了用 close（排队中被取消的在提交前作废）。"
+    : "已向 DSH 子代理续发消息（reply）：taskId " + loc.taskId + "，sessionId " + sid + "，rpcId " + rpc +
+      (loc.cwd ? "，cwd " + loc.cwd : "") +
+      "。任务在后台执行，完成/失败按 " + loc.delivery + " 档投递回本会话（下一个输入点自动贴回，不必为等结果结束回合）；要看执行过程或最终结论用 dshana action=get（taskId " +
+      loc.taskId + "）。";
   // 与 open 同一口径挂流内卡：卡面抬头是 DSHana，小标题行写动作，右边跟这段会话的跟踪态。
   return {
     content: [{ type: "text", text }],
@@ -94,7 +100,7 @@ export async function run(input: ReplyInput, ctx: ToolCtx, deps?: SubmitDeps): P
         sessionId: sid,
         rpcId: rpc,
         taskId: loc.taskId,
-        status: "running",
+        status: queued ? "queued" : "running",
         delivery: loc.delivery,
         cwd: loc.cwd || undefined,
       },

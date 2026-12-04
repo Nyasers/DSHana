@@ -160,6 +160,17 @@ test("reply mode=steer 走凭证路径：没有句柄就不塞 tid", async () =>
   assert.match(out.content[0].text, /sessionId/, "回执要给出可回看的坐标（get 用 sessionId）");
 });
 
+test("reply 排队：回执说“已登记”，status=queued，仍挂 act=reply 的卡", async () => {
+  const loc = { action: "send", sessionId: SID, rpcId: "rpc-5", taskId: "task-5", delivery: "next-step", status: "queued" };
+  const { out } = await run("reply", loc, { task: "等前一轮跑完再发", sessionId: SID });
+
+  assert.equal(out.details.dsh.status, "queued", "排队与已提交是两回事，回执要分清");
+  assert.match(out.content[0].text, /已登记为排队/, "排队回执不能说“任务在后台执行”");
+  assert.match(out.content[0].text, /taskId/, "句柄从这一刻起就可用了");
+  assert.match(out.content[0].text, /close/, "要告诉调用方怎么把这条拭掉");
+  assert.equal(cardQuery(out.details.card).get("act"), "reply", "卡还是那张会话卡");
+});
+
 test("卡字面量：没有 cwd 就不塞这一格", () => {
   const card = sessionCard({ action: "open", sessionId: SID, taskId: "task-3" });
   assert.equal(card.pluginId, "dshana");

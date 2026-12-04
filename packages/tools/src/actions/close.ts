@@ -10,6 +10,7 @@
 // **异步语义**：本动作只发请求就返回，不等确认窗口（15s 不进工具回调——占着回调等确认会
 // 堵住宿主通道）；确认或升级的证据随后台任务通知（投递回本会话）与 App 日志落定。
 import { requestCancel } from "@dshana/session/cancel-chain.ts";
+import { createTaskBindingIndex, isTerminalTaskStatus } from "@dshana/shared/task-binding.ts";
 import { resolveTarget } from "../shared/target.ts";
 import { taskId, sessionId } from "../shared/fields.ts";
 import type { ToolCtx } from "@dshana/shared/host.ts";
@@ -24,6 +25,41 @@ export const fields = { taskId, sessionId };
 export async function run(input: ToolInputBase, ctx: ToolCtx): Promise<ToolResult> {
   const target = await resolveTarget(input, ctx);
   const sessionId = target.sessionId;
+
+  // 排队中的 reply：DSH 侧还没有它的轮次，所以没有可中止的东西——发 session.cancel 反而会停掉
+  // **正在跑的那一轮**（那是别人的工作）。这里只写取消标记：轮到自己提交前会看到它，直接作废。
+  if (target.queued && target.taskId) {
+    // 已经作废的就不要再说“已标记取消”：那是已经落地的事实，谎称“刚标记”同样是在误导。
+    if (isTerminalTaskStatus(target.taskStatus)) {
+      const done =
+        "这条 reply 已经是终态（taskId " + target.taskId + "，状态 " + target.taskStatus +
+        "）：它一直在排队，从未提交，也就没有可取消的轮次了。";
+      return {
+        content: [{ type: "text", text: done }],
+        details: { dsh: { action: "close", sessionId, taskId: target.taskId, status: "idle", reason: "user", queued: true, taskStatus: target.taskStatus } },
+      };
+    }
+    const index = createTaskBindingIndex(ctx && ctx.tasks);
+    await index.markCancel(target.taskId, "user", false);
+    const text =
+      "这条 reply 还在排队（taskId " + target.taskId + "）：已标记取消，轮到自己时不会再提交，任务会结算成 canceled。" +
+      "DSH 侧没有可中止的轮次，所以没有发 session.cancel（发了会停掉正在跑的那一轮）。";
+    return {
+      content: [{ type: "text", text }],
+      details: {
+        dsh: {
+          action: "close",
+          sessionId,
+          taskId: target.taskId,
+          status: "cancelling",
+          reason: "user",
+          queued: true,
+          dshAccepted: false,
+        },
+      },
+    };
+  }
+
   const out = await requestCancel({ sessionId, reason: "user", log: ctx && ctx.log });
   const sid = String(out.sessionId || sessionId);
   let text;
