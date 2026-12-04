@@ -7,7 +7,7 @@
 // `@dshana/dsh-session` / `@dshana/dsh-theme`；位置即判据，包里那份自持构建描述
 // `cordis.config.mjs` 是它的构建说明）；本文件是它们的组装器，归 `@dshana/app`。
 //   .cache/cordis/<包名去 scope>：3 子插件（dsh-provider / dsh-session / dsh-theme）：
-//     service 半 rspack（源 index.ts → 产物 index.js bundle），theme 另出 client 半
+//     service 半 rolldown（源 index.ts → 产物 index.js bundle），theme 另出 client 半
 //     （client.ts → client.js，tsdown closure-factory）。目录名取**包名**
 //     而不是源码目录名：DSH 按包名从安装树解析，两者必须对得上。
 // 组合（roster 行、对官方行的取值、@dshana/* insert）不在这里：那是组合层包
@@ -15,7 +15,8 @@
 // packages/host/src/main.ts）。
 // node_modules/@dshana/**：把上面那份 scope 照原样再落一份——仓库树扮演「安装树」，
 //   DSH 的 runtime 解析模式从安装树 + bundle 依赖图算解析代、不建链接。出包时 pack 作同样的事。
-// 用法：node packages/app/src/cordis.ts [RSPACK_ENV=<构建环境目录>]
+// 用法：node packages/app/src/cordis.ts [RSPACK_ENV=<构建环境目录>]（RSPACK_ENV 是通用构建
+// 环境目录，打包器与压缩工具都优先在那边解析；名字沿用旧口径，不只服务 rspack）
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -29,25 +30,20 @@ import { cordisPkgDirs, cordisPkgFullName, cordisPkgName } from "../../../script
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".."); // packages/app/src → 仓库根
 
-// rspack 解析（同 build-src：RSPACK_ENV 或本地 node_modules）
-function resolveRspackEntry(coreDir) {
-  const pkg = JSON.parse(fs.readFileSync(join(coreDir, "package.json"), "utf8"));
+// rolldown 解析（同 build-src：RSPACK_ENV 或本地 node_modules）
+function resolvePkgEntry(pkgDir) {
+  const pkg = JSON.parse(fs.readFileSync(join(pkgDir, "package.json"), "utf8"));
   const dot = pkg.exports?.["."];
   let entry: string | null = null;
   if (typeof dot === "string") entry = dot;
   else if (dot && typeof dot === "object") entry = dot.default ?? dot.import ?? dot.require ?? null;
-  return join(coreDir, entry || pkg.main || "dist/index.js");
+  return join(pkgDir, entry || pkg.main || "dist/index.js");
 }
-let rspackPkg;
 const envDir = process.env.RSPACK_ENV;
-if (envDir) {
-  rspackPkg = await import(
-    pathToFileURL(resolveRspackEntry(join(envDir, "node_modules", "@rspack", "core"))).href,
-  );
-} else {
-  rspackPkg = await import("@rspack/core");
-}
-const rspack = rspackPkg.rspack ?? rspackPkg.default?.rspack;
+const rolldownMod = envDir
+  ? await import(pathToFileURL(resolvePkgEntry(join(envDir, "node_modules", "rolldown"))).href)
+  : await import("rolldown");
+const rolldown = rolldownMod.rolldown ?? rolldownMod.default?.rolldown;
 
 // cordis 子插件源码收集（各包下 *.ts/*.js；cordis.config.mjs 是构建描述，不收集）
 const sourceUrls = new Map();
@@ -93,23 +89,20 @@ async function loadCordisPackageConfigs() {
   return list;
 }
 
-// service 半（rspack 逐包）
+// service 半（rolldown 逐包；bundle 必须 close，Rust 侧状态不靠 GC 回收）
 async function buildServiceHalves(packages, outRoot) {
   let count = 0;
   for (const { name, pkgDir } of packages) {
     const cfg = serviceBundle({ name, pkgDir, outDir: join(outRoot, name) });
-    await new Promise<void>((resolvePromise, reject) => {
-      const compiler = rspack(cfg);
-      compiler.run((err, stats) => {
-        compiler.close(() => { });
-        if (err) return reject(err);
-        if (stats?.hasErrors()) return reject(new Error(stats.toString({ errors: true })));
-        resolvePromise();
-      });
-    });
+    const bundle = await rolldown(cfg);
+    try {
+      await bundle.write(cfg.output);
+    } finally {
+      await bundle.close();
+    }
     count += 1;
   }
-  console.log(`cordis service 半（rspack）-> ${outRoot}（${count} 个 ESM bundle）`);
+  console.log(`cordis service 半（rolldown）-> ${outRoot}（${count} 个 ESM bundle）`);
 }
 
 // client 半（tsdown，有 client 描述字段的包）

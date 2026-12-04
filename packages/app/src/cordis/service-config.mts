@@ -1,26 +1,24 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Nyasers
 //
-// packages/app/src/cordis/service-config.mts — cordis 子插件服务端半共享 preset（rspack）
+// packages/app/src/cordis/service-config.mts — cordis 子插件服务端半共享 preset（rolldown / oxc）
 // 学官方 dsh 组织：每包自持构建描述（packages/<pkg>/cordis.config.mjs），
 // 共享 preset 层消费描述生成实际打包配置：单包逻辑的参数化抽取（两源两产物：
 // src → 插件本体；packages/<pkg> → 子插件包）。
 //
 // 服务端半（service 半）：包 index.js 为 entry 打 ESM bundle（cordis loader 按
 // package.json main=index.js 原生 import，具名导出 name/inject/provide/apply 保留
-// 即无感知）；内部模块合并；assets/ 独立资源（浏览器注入脚本等）经 minify-loader
-// + asset/source 内联；node 内建外部 import；provider 动态 import(变量) 靠源码
-// /* webpackIgnore */ 保留原生运行时导入。
+// 即无感知——入口签名靠 preserveEntrySignatures: "strict" 兜住，其余模块照摇）；
+// 内部模块合并；assets/ 独立资源（浏览器注入脚本等）由 assetSourcePlugin 压成字符串
+// 内联；node 内建靠 platform: "node" 外部；provider 运行时原生 import 的对象在
+// external 里（`@deepseek-ai/` 整族 + 变量基座），打包器不解析、产物保留原生 import()。
 //
-// preset 签名：serviceBundle({ name, pkgDir, outDir, rules?, optimization? })，返回
-// rspack 单包配置对象（纯数据，不含 rspack import；rspack 本体由编排侧 packages/app/src/cordis.ts
-// 统一解析，RSPACK_ENV / 本地 node_modules 两路）。opts 覆盖口供特殊包逃生。
+// preset 签名：serviceBundle({ name, pkgDir, outDir }) 返回 rolldown 配置对象（纯数据，
+// 不含 rolldown import；rolldown 本体由编排侧 packages/app/src/cordis.ts 解析）。
 import path from "node:path";
 import fs from "node:fs";
-import { fileURLToPath } from "node:url";
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".."); // packages/app/src/cordis → repo 根
-const MINIFY_LOADER = path.join(ROOT, "scripts", "build", "minify-loader.mts");
+import { minifyCss, minifyJs } from "../../../../scripts/build/minify-assets.mts";
 
 /** 服务半入口：优先 index.ts（TS 源），否则 index.js。产物名始终是 index.js。 */
 export function serviceEntry(pkgDir) {
@@ -28,47 +26,39 @@ export function serviceEntry(pkgDir) {
   return fs.existsSync(ts) ? ts : path.join(pkgDir, "index.js");
 }
 
-export function serviceBundle({ name, pkgDir, outDir, rules = [], optimization = {} }) {
-  const assetsDir = path.join(pkgDir, "assets");
+/**
+ * assets/ 下的独立资源以字符串进 bundle（浏览器注入脚本/桥脚本）：
+ *   *.js  → terser；*.css → clean-css；其余（*.html 等）→ 原样放行。
+ * 与 rspack 时代的 minify-loader + asset/source 等价，换成 load 钩子直接出 `export default`。
+ */
+function assetSourcePlugin(assetsDir) {
   return {
-    name: `cordis/${name}`,
-    mode: "production",
-    target: "node",
-    entry: serviceEntry(pkgDir),
+    name: "dshana:asset-source",
+    async load(id) {
+      if (!id.startsWith(assetsDir)) return null;
+      const read = () => fs.readFileSync(id, "utf8");
+      if (id.endsWith(".css")) return `export default ${JSON.stringify(minifyCss(read()))};`;
+      if (id.endsWith(".js")) return `export default ${JSON.stringify(await minifyJs(read()))};`;
+      return null;
+    },
+  };
+}
+
+export function serviceBundle({ name, pkgDir, outDir }) {
+  return {
+    input: serviceEntry(pkgDir),
+    platform: "node",
+    // cordis loader 依赖入口的具名导出（name/inject/provide/apply）；只保入口签名，其余模块照摇。
+    preserveEntrySignatures: "strict",
+    // 运行时原生 import：`@deepseek-ai/` 整族（cordis 子插件在安装树里与它们做邻居，
+    // 运行时可解析）以及 provider 的变量基座 import(href) 都交给 Node 自己解。
+    external: [/^@deepseek-ai\//],
+    plugins: [assetSourcePlugin(path.join(pkgDir, "assets"))],
     output: {
-      path: outDir,
-      filename: "index.js",
-      module: true,
-      clean: false, // 前置已整树清空 .cache/cordis；clean 会误删同目录 package.json/client.js
-      library: { type: "module" },
+      dir: outDir,
+      format: "esm",
+      entryFileNames: "index.js",
+      minify: true,
     },
-    experiments: { outputModule: true },
-    externalsPresets: { node: true },
-    module: {
-      rules: [
-        {
-          // 浏览器注入脚本等独立资源（assets/ 下 js/css）：minify-loader 压缩后
-          // asset/source 内联为字符串（与主 bundle src/assets 同款规则/loader）。
-          test: /\.(js|css)$/,
-          include: [assetsDir],
-          use: [MINIFY_LOADER],
-          type: "asset/source",
-        },
-        {
-          // .ts 交给内置 swc 转译：本域源码是正式 TypeScript（interface / 类型注解），
-          // 构建期由 swc 剥掉类型只留 JS。本域无 JSX，parser 不开 tsx。
-          test: /\.ts$/,
-          use: {
-            loader: "builtin:swc-loader",
-            options: { jsc: { parser: { syntax: "typescript" }, target: "es2022" } },
-          },
-        },
-        ...rules, // 包级覆盖/追加口（特殊包自定义 loader/规则）
-      ],
-    },
-    optimization: { minimize: true, usedExports: false, sideEffects: false, ...optimization },
-    devtool: false,
-    node: false,
-    stats: "errors-warnings",
   };
 }
