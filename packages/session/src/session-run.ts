@@ -25,11 +25,15 @@
 // 词汇映射：工具面动作是 open/reply（见 packages/tools/src/actions/open.ts、packages/tools/src/actions/reply.ts），本模块内部沿用
 // create/send 描述「新建会话 / 续已有会话」这两个动作，映射在 packages/tools/src/actions/open.ts 与
 // packages/tools/src/actions/reply.ts 的 submit 调用处完成。
+//
+// 插话（工具面 reply mode=steer）是另一条更短的路：submitDshSteer 不建宿主任务、不进
+// 串行队列、不带模型选择，只做 session/list 判 running → session/prompt(mode:steer)。
+// 理由与代价写在那个函数的注释里（一条：锁拿到终态才放，排队等锁就永远插不进正在跑的那一轮）。
 import { isAbsolute } from "node:path";
 import { appCtx, appDataDir } from "@dshana/runtime/app-runtime.ts";
-import { ensureManagedRuntime } from "@dshana/runtime/managed-runtime.ts";
+import { ensureManagedRuntime, managedRuntimeState } from "@dshana/runtime/managed-runtime.ts";
 import { nextRpcId } from "@dshana/shared/rpc-envelope.ts";
-import { isValidSessionId, dshMetadataFor } from "@dshana/shared/task-binding.ts";
+import { isValidSessionId, dshMetadataFor, isTerminalTaskStatus } from "@dshana/shared/task-binding.ts";
 import { withSessionTurn, enterSessionTurn } from "./session-serialize.ts";
 import { callerPlanDeps, resolveCallerPlan } from "@dshana/models/caller-model.ts";
 import { serviceBase } from "@dshana/runtime/service-base.ts";
@@ -82,6 +86,73 @@ export function normalizeCreateSend({ action, input }: { action?: unknown; input
     model,
     timeoutSec: Number(input && input.timeout) > 0 ? Number(input.timeout) : null,
   };
+}
+
+/**
+ * steer（插话）入参归一：只认「往正在跑的那一轮塞一条消息」这一件事。
+ *
+ * task/sessionId 的校验与 send 完全一样（直接复用 normalizeCreateSend，预设那条拒绝也一并继承），
+ * 再把只有宿主任务或新一轮用得上的字段全部拒掉：steer 不建宿主任务、不改会话模型、也没有
+ * 自己的执行时限。静默丢掉这些值，调用方会以为它生效了。
+ */
+export function normalizeSteer({ input }: { input?: any } = {}) {
+  const parsed = normalizeCreateSend({ action: "send", input: input || {} });
+  const refused: string[] = [];
+  if (parsed.label) refused.push("label");
+  if (parsed.timeoutSec) refused.push("timeout");
+  if (parsed.reasoningEffort) refused.push("reasoningEffort");
+  if (parsed.provider) refused.push("provider");
+  if (parsed.model) refused.push("model");
+  if (refused.length > 0) {
+    throw new Error(
+      "steer accepts only task (plus its target): got " + refused.join(", ") + ". " +
+        "It joins the turn that is already running, so it opens no task to name (label), has no execution timeout of its own (timeout), " +
+        "and cannot change the model mid-turn (provider/model/reasoningEffort). Send those with mode=queue instead.",
+    );
+  }
+  return { action: "steer", taskText: parsed.taskText, sessionId: parsed.sessionId };
+}
+
+/**
+ * 插话可行性 = 有一轮会吃掉这条消息（纯函数）。两条证据，满足任一条即可：
+ *
+ *   · `row.running`：运行时说这个会话正在跑一轮；
+ *   · `taskLive`：句柄路径下那条宿主任务还没终态——它的 prompt 已被接受、轮次已排队或正在启
+ *     动。这一条不能省：`prompt` 被接受与 turn 真正开跑之间有窗口，那段时间 running 还是 false，
+ *     但插话会在那一轮的第一个步骤之后被 claim（turn 的第一步 claim next-turn，后续步骤 claim
+ *     next-step），顺序不会乱。拿这个窗口当「没在跑」会逼调用方改用 queue，而 queue 在那个时刻
+ *     必然排队等那一轮跑完——工具回调 30s 上限先到，于是两边都做不成。
+ *
+ * 两条都不成立 = 真的没有在飞的东西：DSH 会把这条 steer 当成新一轮的开局，而那一轮没有任何宿主
+ * 任务跟着，输出无处回投。这种情况才拒，且只能指向「另起一轮」——没有可以并进去的轮次时，剩下的
+ * 语义就是新任务（queue），跟快慢无关（queue 是次序，不是提交捷径）。
+ *
+ * @param row - 会话列表里该会话的摘要行（找不到传 null）
+ * @param taskLive - 句柄路径下那条宿主任务是否未终态（凭证路径拿不到就传 false）
+ * @returns 拒绝理由；可插话返回 null
+ */
+export function steerRefusal({ row, taskLive }: { row: { sessionId?: string; running?: boolean } | null; taskLive?: boolean }): Error | null {
+  if (row && row.running === true) return null;
+  if (taskLive === true) return null;
+  if (!row) {
+    return new Error(
+      "steer target session not found in the runtime's session list: there is nothing to join. " +
+        "Check the sessionId (or the taskId handle), then send it as a plain reply — that appends a new turn under a new task.",
+    );
+  }
+  return new Error(
+    "cannot steer: session " + String(row.sessionId || "") + " has nothing in flight (the runtime reports it as not running, and no live task is bound to it). " +
+      "A steering message would start a turn that no host task tracks, so its output would never come back. " +
+      "Send it as a plain reply instead: with nothing to join, the remaining semantic is a new turn under a new task.",
+  );
+}
+
+/** 受管 runtime 不在 ready 时插话的拒绝理由（turn 活在 runtime 进程里，它不在跑就一定没有轮次在跑）。 */
+export function steerRuntimeRefusalText(phase: string): string {
+  return (
+    "cannot steer: the managed runtime is not up (phase " + String(phase || "unknown") + "), so no turn of this session can be running. " +
+    "Send it as a plain reply — that starts the runtime and appends a new turn under a new task."
+  );
 }
 
 /** 会话模型选择：provider/model 必填，推理强度可选（不传 = 由 DSH 决定）。 */
@@ -651,4 +722,83 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
     } catch { /* 忽略 */ }
   });
   return { promise, ready };
+}
+
+/** 插话定位键（没有任务：这条消息并进别人那一轮）。 */
+export interface DshSteerLoc {
+  sessionId: string;
+  rpcId: string;
+  /** 会话的工作目录（取自会话列表；卡片与回执用它定位）。 */
+  cwd: string | null;
+}
+
+/**
+ * steer 提交入口（packages/tools/src/actions/reply.ts 在 mode=steer 时调用）。
+ *
+ * 与 submitDshTask 的区别是会做减法的那几处，每一处都有代价：
+ *   · **不建宿主任务**：插话并进正在跑的那一轮，那条轮次的终态与结果都归已有的任务，再建一个
+ *     绑定同一 sessionId 的任务只会让两座桥争同一个会话；
+ *   · **不取同会话串行化锁**：锁要拿到任务终态才放，插话要是排队等锁就永远插不进正在跑的那一轮；
+ *   · **不带模型选择**：一轮已经选好模型，中途换路由既不可靠也没有意义；
+ *   · **不启动 runtime**：runtime 不在 ready 就说明没有任何轮次在跑（turn 活在那个进程里），
+ *     为拒绝一句插话把整个 DSH 启动起来不划算。
+ * 准入看两条证据（见 steerRefusal）：会话正在跑，或句柄那条任务还没终态（轮次已排队/正在启动）。
+ *
+ * @param input - 工具面原始入参（task 与目标必需，其余字段由 normalizeSteer 拒掉）
+ * @param taskId - 句柄路径解出的宿主任务 id（凭证路径没有，传空）：它是「有没有东西在飞」的第二条证据
+ */
+export async function submitDshSteer({
+  input,
+  taskId = "",
+  log,
+}: { input: any; taskId?: string; log?: { info?: (msg: string) => void; warn?: (msg: string) => void } }): Promise<DshSteerLoc> {
+  const parsed = normalizeSteer({ input });
+  const ctx = appCtx();
+  if (!ctx) throw new Error("App runtime not initialized (apply did not inject host ctx)");
+  const phase = managedRuntimeState().phase;
+  if (phase !== "ready") throw new Error(steerRuntimeRefusalText(phase));
+
+  let row: { sessionId?: string; running?: boolean; cwd?: string } | null = null;
+  try {
+    const value = await rpcCall(ctx, null, { method: "session/list", payload: {} });
+    const items = value && Array.isArray(value.items) ? value.items : [];
+    row = items.find((it) => it && it.sessionId === parsed.sessionId) || null;
+  } catch (e) {
+    // 读不到列表 = 判不了「在不在跑」。fail-closed：不猜、不降级成 queue（那会静默换一种交付形状）。
+    throw new Error("cannot steer: the session list is unreadable, so whether a turn is running is unknown (" + errText(e) + ")");
+  }
+
+  // 第二条证据：句柄那条任务还活着（非终态）就说明它的轮次已排队或正在启动，插话会在那一轮的
+  // 第一个步骤之后被 claim。读不到记录 = 判不了，同样 fail-closed。
+  let taskLive = false;
+  const tid = String(taskId || "").trim();
+  if (tid) {
+    try {
+      const rec = ctx.tasks && typeof ctx.tasks.get === "function" ? await ctx.tasks.get(tid) : null;
+      taskLive = Boolean(rec) && !isTerminalTaskStatus((rec as any).status);
+    } catch (e) {
+      throw new Error("cannot steer: the bound task record is unreadable, so whether a turn is in flight is unknown (" + errText(e) + ")");
+    }
+  }
+
+  const refusal = steerRefusal({ row, taskLive });
+  if (refusal) throw refusal;
+
+  const rpcId = nextRpcId();
+  try {
+    await rpcCall(ctx, null, {
+      method: "session/prompt",
+      rpcId,
+      payload: {
+        sessionId: parsed.sessionId,
+        mode: "steer",
+        content: [{ type: "text", text: parsed.taskText }],
+      },
+    });
+  } catch (e) {
+    const code = (e as any)?.code ? String((e as any).code) + " " : "";
+    throw new Error("steer was not accepted by DSH（" + code + errText(e) + "）");
+  }
+  logLine(log, "[dsh-session] 插话已提交（steer）session=" + parsed.sessionId + " rpcId=" + rpcId);
+  return { sessionId: parsed.sessionId, rpcId, cwd: row && typeof row.cwd === "string" && row.cwd ? row.cwd : null };
 }

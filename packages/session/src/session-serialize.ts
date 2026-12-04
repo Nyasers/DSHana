@@ -12,6 +12,11 @@
 // 模块级 Map 键 = dshSessionId
 // （create 在 session.create 返回前按新 sessionId 同步占位，防 create 返回后立即 send
 // 重叠）。不同 session 互不共享队列。
+//
+// **插话（reply mode=steer）不进这条队列**：锁要拿到任务终态才放，而插话必须落到「正在跑的
+// 那一轮」的下一步，排队等于让它永远插不进去。它不产生新的工作单元（消息并进别人那一轮，
+// 终态与结果都归已有任务），所以绕开没有任何并发代价；准入由 running 判定把关，见
+// session-run.ts 的 steerRefusal。
 const sessionTurnQueues = new Map();
 
 export async function withSessionTurn(sessionKey, run) {

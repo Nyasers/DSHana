@@ -146,7 +146,7 @@
       /* 卡内第一行：动作对应的状态字样。文案住在这里（不是 route 上的 act），所以改文案对
          已经发出的卡也生效——卡页每次都从安装树现取。**只属于聊天流态**：取出的卡不显示
          这一行，那边的状态由卡状态行负责。 */
-      var ACT_TEXT = { open: "新会话", reply: "续会话" };
+      var ACT_TEXT = { open: "新会话", reply: "续会话", steer: "插话" };
       var stateEl = document.querySelector("[data-dsh-entry-state]");
       if (stateEl) stateEl.textContent = ACT_TEXT[get("act")] || "DSHana 会话";
       var setRow = function (sel, value) {

@@ -4,9 +4,10 @@
 // tests/tools/session-card.test.mjs — 会话卡字面量（packages/tools/src/shared/card.ts）与工具回执的形状。
 //
 // open 挂一张会话卡（route = ui/stream.html：聊天流里画一行入口，取出到黑板 / 拆窗后同一页
-// 注入完整 DSH 现场），reply 不挂——一个会话一张把手就够。卡字面量的字段规则由宿主定：
-// pluginId 必填且等于归属 App id、route 走 ui/ 静态树、aspectRatio 是 "宽:高" 字符串。
-// 提交链用 deps.submitDshTask 注入 fake，不触真 runtime、不碰宿主任务面。
+// 注入完整 DSH 现场），reply 与插话（reply mode=steer）挂同一张卡，靠 route 的 act= 区分卡内
+// 状态字样。卡字面量的字段规则由宿主定：pluginId 必填且等于归属 App id、route 走 ui/ 静态树、
+// aspectRatio 是 "宽:高" 字符串。
+// 提交链用 deps.submitDshTask / deps.submitDshSteer 注入 fake，不触真 runtime、不碰宿主任务面。
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -88,20 +89,85 @@ test("reply：回执也挂卡（act=reply 是卡内小标题行的依据）", as
 
   assert.deepEqual(out.details.dsh, {
     action: "reply",
+    mode: "queue",
     sessionId: SID,
     rpcId: "rpc-2",
     taskId: "task-2",
     status: "running",
     delivery: "next-step",
     cwd: undefined,
-  });
+  }, "回执要说清这条消息走的是哪条路（mode=queue：另起一轮 + 新任务）");
   assert.equal(fake.calls[0].action, "send", "工具面是 reply，提交链内部仍是 send");
   assert.equal(out.details.card.pluginId, "dshana", "reply 与 open 挂同一张会话卡（抬头是动作）");
   assert.equal(cardQuery(out.details.card).get("act"), "reply");
+});
+
+/** steer 的 fake：与 queue 那条不同，它不走 submitDshTask（那里会建任务），走另一条提交面。 */
+async function runSteer(loc, input = {}) {
+  const calls = [];
+  // 句柄路径要反查宿主任务记录（metadata.dsh.sessionId 就是那段会话）。拿不到 context.sessionPath
+  // （按钮/卡片通道）时归属校验放行，所以这条直接跑通句柄解析。
+  const ctx = {
+    log: { info() {}, warn() {}, error() {} },
+    tasks: {
+      get: async (id) =>
+        id === "task-2" ? { taskId: id, metadata: { dsh: { sessionId: SID } } } : null,
+    },
+  };
+  const out = await doExecute({ action: "reply", mode: "steer", ...input }, ctx, {
+    submitDshTask: () => ({ ready: Promise.reject(new Error("steer 不该走 submitDshTask（那会建任务）")), promise: Promise.resolve() }),
+    submitDshSteer: (args) => {
+      calls.push(args);
+      return Promise.resolve(loc);
+    },
+  });
+  return { out, calls };
+}
+
+test("reply mode=steer：回执不报任务档位，卡也按 act=steer 出", async () => {
+  const loc = { sessionId: SID, rpcId: "rpc-3", cwd: "E:\\Hanako\\workspace" };
+  const task = "改成先跑测试";
+  const { out, calls } = await runSteer(loc, { task, taskId: "task-2" });
+
+  assert.deepEqual(out.details.dsh, {
+    action: "reply",
+    mode: "steer",
+    sessionId: SID,
+    rpcId: "rpc-3",
+    taskId: "task-2",
+    status: "steered",
+    cwd: loc.cwd,
+  }, "插话没有自己的任务与档位：status 是 steered，delivery 不出现");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].input.sessionId, SID, "句柄路径解出的会话 id 要带进提交面");
+  assert.equal(calls[0].input.task, task, "消息原文原样交给提交面");
+  assert.equal(calls[0].taskId, "task-2", "句柄也要交给提交面：它是「有没有东西在飞」的第二条证据");
+
+  const q = cardQuery(out.details.card);
+  assert.equal(q.get("act"), "steer", "卡内状态字样按 act 取文案（插话）");
+  assert.equal(q.get("sid"), SID);
+  assert.equal(q.get("tid"), "task-2", "插话不建任务，这一段只能指那一轮原有的任务");
+  assert.equal(out.details.card.description.includes("档投递"), false, "档位属于那一轮的任务，不写在插话卡上");
+});
+
+test("reply mode=steer 走凭证路径：没有句柄就不塞 tid", async () => {
+  const loc = { sessionId: SID, rpcId: "rpc-4", cwd: null };
+  const { out, calls } = await runSteer(loc, { task: "补一句", sessionId: SID });
+
+  assert.equal(out.details.dsh.taskId, undefined);
+  assert.equal(calls[0].taskId, "", "凭证路径没有句柄：准入只剩 running 一条证据");
+  assert.equal(cardQuery(out.details.card).get("tid"), null, "没有句柄时 tid 这一格整个不出现（入口行自己会收起空行）");
+  assert.match(out.content[0].text, /sessionId/, "回执要给出可回看的坐标（get 用 sessionId）");
 });
 
 test("卡字面量：没有 cwd 就不塞这一格", () => {
   const card = sessionCard({ action: "open", sessionId: SID, taskId: "task-3" });
   assert.equal(card.pluginId, "dshana");
   assert.equal(cardQuery(card).get("cwd"), null);
+});
+
+test("卡字面量：taskId 可缺（插话的凭证路径没有句柄）", () => {
+  const card = sessionCard({ action: "steer", sessionId: SID });
+  assert.equal(cardQuery(card).get("tid"), null, "没有句柄就不写 tid");
+  assert.equal(card.description.includes("taskId"), false, "描述里的那一段也跟着没有");
 });
