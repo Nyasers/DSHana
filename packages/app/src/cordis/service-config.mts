@@ -28,7 +28,7 @@ export function serviceEntry(pkgDir) {
 
 /**
  * assets/ 下的独立资源以字符串进 bundle（浏览器注入脚本/桥脚本）：
- *   *.js  → terser；*.css → clean-css；其余（*.html 等）→ 原样放行。
+ *   *.js  → oxc-minify；*.css → lightningcss；其余（*.html 等）→ 原样放行。
  * 与 rspack 时代的 minify-loader + asset/source 等价，换成 load 钩子直接出 `export default`。
  */
 function assetSourcePlugin(assetsDir) {
@@ -37,8 +37,8 @@ function assetSourcePlugin(assetsDir) {
     async load(id) {
       if (!id.startsWith(assetsDir)) return null;
       const read = () => fs.readFileSync(id, "utf8");
-      if (id.endsWith(".css")) return `export default ${JSON.stringify(minifyCss(read()))};`;
-      if (id.endsWith(".js")) return `export default ${JSON.stringify(await minifyJs(read()))};`;
+      if (id.endsWith(".css")) return `export default ${JSON.stringify(minifyCss(read(), id))};`;
+      if (id.endsWith(".js")) return `export default ${JSON.stringify(minifyJs(read(), id))};`;
       return null;
     },
   };
