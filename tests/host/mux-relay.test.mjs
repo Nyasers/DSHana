@@ -79,6 +79,13 @@ async function startUpstream() {
     ready,
     frames,
     send(opcode, payload) { upgraded.write(serializeFrame(opcode, payload)); },
+    /** 把一整帧按 chunk 字节切开逐块写：模拟 TCP 分块到达，检验中继的缓冲与帧组装。 */
+    sendInChunks(opcode, payload, chunkBytes) {
+      const frame = serializeFrame(opcode, payload);
+      for (let at = 0; at < frame.length; at += chunkBytes) {
+        upgraded.write(frame.subarray(at, Math.min(at + chunkBytes, frame.length)));
+      }
+    },
     waitFrame(match, label, timeoutMs = 3000) {
       const hit = frames.find(match);
       if (hit) return Promise.resolve(hit);
@@ -254,6 +261,27 @@ test("mux-relay: 未声明分片时仍走原样透传（大帧不切片、无回
     assert.equal(carrier.state.chunkFrames, 0, "原路不得出现二进制分片");
     await sleep(120);
     assert.equal(upstream.frames.length, 0, "原路不得有回执帧");
+  } finally {
+    carrier.close();
+    await bridge.close();
+    await upstream.close();
+  }
+});
+
+// 生产配置的阈值是 MUX_CHUNK_BYTES（等于不分片），大 snapshot 走单帧直传路径。
+// 这条用例把一帧拆成 8 KiB 逐块送达，检验缓冲与帧组装不依赖「一次到达」。
+test("mux-relay: 整帧按 8 KiB 分块送达时，单帧直传仍逐字相同", async () => {
+  const upstream = await startUpstream();
+  const bridge = await startDshBridge({
+    port: 0, bridgeKey: KEY, upstreamOrigin: upstream.origin, upstreamCookie: "dsh=1",
+  });
+  const carrier = startCarrier(chunkedUrl(bridge.port));
+  try {
+    await upstream.ready;
+    const message = randomText(2_000_000);
+    upstream.sendInChunks(OPCODE.TEXT, encodeUtf8(message), 8 * 1024);
+    await carrier.waitFor((s) => s.texts.includes(message), "分块送达后重组的整条消息", 8000);
+    assert.equal(carrier.state.chunkFrames, 0, "不分片配置下不该出现分片帧");
   } finally {
     carrier.close();
     await bridge.close();
