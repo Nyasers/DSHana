@@ -6,7 +6,7 @@
 // 走宿主自己的扩装面（与界面里「安装本地包」同一条）：
 //   DELETE /api/extensions/app:<id>
 //   → POST /api/extensions/install（source = { type: "local", path }）
-//   → POST /api/extensions/staged/<stagedId>/confirm
+//   → POST /api/extensions/install-tasks（action=confirm，轮询任务到终态）
 //   → 轮询 App 的 boot-state 到 phase=ready
 // 宿主的地址与令牌取自 <HANA_HOME>/server-info.json（{ port, token }）——HANA_HOME 缺省
 // 是 ~/.hanako，可用 --home 或环境变量 HANA_HOME 覆盖。
@@ -111,6 +111,30 @@ function digest(path) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * 轮询一枚安装任务到终态；failed / cancelled 都当失败抛出。
+ *
+ * 宿主 1.6.7 起 `POST /api/extensions/staged/<id>/confirm` 不再存在（`/api/extensions` 的 POST
+ * 白名单只剩 install / install-tasks / install-uploads 与 `<id>/update|reload|export`），确认动作
+ * 统一走 install-tasks 的 action，接回来的是一枚异步任务。
+ * @param {string} taskId 任务 id。
+ * @returns {Promise<any>} 终态任务。
+ */
+async function waitInstallTask(taskId) {
+  const deadline = Date.now() + 900000;
+  for (;;) {
+    await sleep(1000);
+    const body = await api("GET", "/api/extensions/install-tasks/" + taskId, undefined, 30000);
+    const task = body && body.task ? body.task : null;
+    if (!task) throw new Error("安装任务读不到：" + JSON.stringify(body).slice(0, 300));
+    if (task.status === "completed") return task;
+    if (task.status === "failed" || task.status === "cancelled") {
+      throw new Error("安装任务 " + task.status + "：" + JSON.stringify(task).slice(0, 600));
+    }
+    if (Date.now() > deadline) throw new Error("安装任务超时（task=" + taskId + "）");
+  }
+}
+
 async function main() {
   const bytes = statSync(zip).size;
   const sha = await digest(zip);
@@ -144,9 +168,17 @@ async function main() {
   log("  status=" + staged.status + " stagedId=" + stagedId + " version=" + staged.staged.version
     + " warnings=" + (Array.isArray(staged.staged.warnings) ? staged.staged.warnings.length : 0));
 
-  log("3/4 确认安装 …");
-  const confirmed = await api("POST", "/api/extensions/staged/" + stagedId + "/confirm", undefined, 900000);
-  log("  status=" + confirmed.status + " version=" + confirmed.record.version);
+  log("3/4 确认安装（install-tasks action=confirm）…");
+  const started = await api("POST", "/api/extensions/install-tasks", { action: "confirm", stagedId }, 60000);
+  const taskId = started && started.task && started.task.id;
+  if (typeof taskId !== "string" || !taskId) {
+    throw new Error("确认任务没拿到 task id：" + JSON.stringify(started).slice(0, 400));
+  }
+  const finished = await waitInstallTask(taskId);
+  const record = finished && finished.result ? finished.result : null;
+  log("  status=" + finished.status
+    + (record && record.version ? " version=" + record.version : "")
+    + (record && record.ref ? " ref=" + record.ref : ""));
 
   log("4/4 等 runtime 就绪（最多 " + readyTimeoutSec + " 秒）…");
   const deadline = Date.now() + readyTimeoutSec * 1000;

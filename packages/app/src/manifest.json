@@ -57,6 +57,18 @@
           "image": "face.webp"
         },
         "pageIcon": "page-icon.svg"
+      },
+      {
+        "id": "dshana-standalone",
+        "title": "DSHana Standalone",
+        "description": "Full DSH UI, its own sidebar included",
+        "route": "/default.html",
+        "realization": "card",
+        "cardForm": "flush",
+        "titlebar": "solid",
+        "face": {
+          "image": "face.webp"
+        }
       }
     ],
     "settings": {

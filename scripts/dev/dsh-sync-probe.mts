@@ -39,6 +39,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { isDirectRun } from "../shared/run.mts";
+import { compareSemverDesc } from "../shared/semver-order.mts";
 import { dshPin, readPkg } from "../shared/version.mts";
 
 const REGISTRY = "https://registry.npmjs.org/";
@@ -181,35 +182,8 @@ function mirrorHas(version: string): boolean {
   }
 }
 
-/** 语义化版本降序：先比主次修订，再按预发布段逐段比（alpha < rc，数字按数值比）。 */
-export function compareSemverDesc(a: string, b: string): number {
-  const split = (v: string) => {
-    const [core, pre] = v.split("-");
-    return { nums: core.split(".").map(Number), pre: pre === undefined ? null : pre.split(".") };
-  };
-  const x = split(a);
-  const y = split(b);
-  for (let i = 0; i < 3; i++) {
-    if (x.nums[i] !== y.nums[i]) return y.nums[i] - x.nums[i];
-  }
-  if (x.pre === null && y.pre !== null) return -1;
-  if (x.pre !== null && y.pre === null) return 1;
-  if (x.pre === null && y.pre === null) return 0;
-  const len = Math.max(x.pre!.length, y.pre!.length);
-  for (let i = 0; i < len; i++) {
-    const p = x.pre![i];
-    const q = y.pre![i];
-    if (p === undefined) return 1;
-    if (q === undefined) return -1;
-    const pn = Number(p);
-    const qn = Number(q);
-    if (!Number.isNaN(pn) && !Number.isNaN(qn) && pn !== qn) return qn - pn;
-    if (Number.isNaN(pn) && !Number.isNaN(qn)) return 1;
-    if (!Number.isNaN(pn) && Number.isNaN(qn)) return -1;
-    if (p !== q) return q < p ? -1 : 1;
-  }
-  return 0;
-}
+/** 语义化版本降序比较器（实现见 scripts/shared/semver-order.mts）。 */
+export { compareSemverDesc };
 
 export interface Verdict {
   version: string;

@@ -13,6 +13,7 @@
 import { createRequire } from "node:module";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { parseSync } from "oxc-parser";
 
 import { MIRROR, REPO_ROOT, listMirrorFiles, readUpstreamFromMirror } from "./mirror.mts";
 import { integrationsDirOf, integrationsSrcDirOf } from "../shared/paths.mts";
@@ -28,20 +29,24 @@ import { integrationsDirOf, integrationsSrcDirOf } from "../shared/paths.mts";
  *
  * 分类的粒度是**语句**而非文件：同一个文件里完全可以既有 `import type { A } from "react"`
  * 又有 `import { b } from "react"`，按文件归会把后者一起当成类型（react 从此不在 values 里，
- * externals 与两道闸全部失明）。所以先逐条认出声明、再看这一条带没带 `type`。
+ * externals 与两道闸全部失明）。所以逐条看声明，再看这一条带没带 `type`。
  * @param {string} rootDir 源码根目录
  * @returns {{values: Set<string>, types: Set<string>}} 值导入与类型导入
  */
 export function sourceSpecifiers(rootDir) {
   const values = new Set<string>();
   const types = new Set<string>();
-  // 一条声明 = 关键字 + 可选的 `type` + 中间那段（绑定了什么）+ from "spec"；
-  // 或裸 `import "spec"`。
-  // 中间段用 [^;'"`\n] 把住三件事：不跨过字符串（否则会掳到上一个声明的引号）、
-  // 不跨过分号、**不跨行**。不卡换行时会跨过前一行注释：`… merges.\nimport type { X } from`
-  // 里 `import` 会从注释末尾那个单词起匹配，`type` 关键字被吃进中间段，
-  // 于是类型导入被误判成值导入，凭空给 externals 加一个模块表答不上的词。
-  const declRe = /\b(import|export)\s*(type\s+)?([^;'"`\n]*?)\bfrom\s*(["'])([^"']+)\4|\bimport\s*(["'])([^"']+)\6/g;
+  // 走 AST，不走正则：正则抖不清多行声明、注释和字符串里的同形文本，
+  // 而漏掉一条 specifier 的后果是它既不进别名表（不内联）也不进 imported（两道闸都看它），
+  // 最后被 tsdown 留成外部 require，装到真机上才在 web boot 报 missed the module table。
+  // oxc 的节点直接带 importKind / exportKind，"type" 与 "value" 不用自己推。
+  const add = (spec, typeOnly) => {
+    // 相对路径 / 绝对路径 / 子路径别名不是包，不进外部表（相对导入由打包器自己拼）
+    if (typeof spec !== "string" || spec === "") return;
+    if (spec.startsWith(".") || spec.startsWith("/") || spec.startsWith("#")) return;
+    if (typeOnly) types.add(spec);
+    else values.add(spec);
+  };
   const walk = (dir) => {
     let entries;
     try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
@@ -51,19 +56,33 @@ export function sourceSpecifiers(rootDir) {
       if (!/\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(e.name)) continue;
       let text;
       try { text = readFileSync(p, "utf8") } catch { continue }
-      declRe.lastIndex = 0;
-      let m;
-      while ((m = declRe.exec(text)) !== null) {
-        // 裸 import "spec"（无绑定）永远是值导入
-        const spec = m[5] ?? m[7];
-        // 相对路径 / 绝对路径 / 子路径别名不是包，不进外部表（相对导入由打包器自己拼）
-        if (!spec || spec.startsWith(".") || spec.startsWith("/") || spec.startsWith("#")) continue;
-        const bound = (m[3] ?? "");
-        // `type` 关键字之后必须跟 `{...}` 或 `*` 才算仅类型；`import type from "x"`（默认导入
-        // 恰好叫 type）是值导入，不能误伤。
-        const typeOnly = Boolean(m[2]) && /[\{*]/.test(bound);
-        if (typeOnly) types.add(spec);
-        else values.add(spec);
+      let parsed;
+      try { parsed = parseSync(p, text) } catch (error) { console.warn(`[integrations] 源码解析失败，跳过 ${p}：${String(error)}`); continue }
+      for (const node of parsed.program.body) {
+        switch (node.type) {
+          case "ImportDeclaration": {
+            // 裸 `import "x"`（无绑定）与任何非 type 绑定都是值导入；`import { type A }` 全类型才算类型
+            const hasValue = node.importKind !== "type"
+              && (node.specifiers.length === 0 || node.specifiers.some((s) => s.importKind !== "type"));
+            add(node.source.value, !hasValue);
+            break;
+          }
+          case "ExportAllDeclaration":
+            add(node.source.value, node.exportKind === "type");
+            break;
+          case "ExportNamedDeclaration": {
+            if (!node.source) break;
+            const hasValue = node.exportKind !== "type"
+              && (node.specifiers.length === 0 || node.specifiers.some((s) => s.exportKind !== "type"));
+            add(node.source.value, !hasValue);
+            break;
+          }
+          case "TSImportEqualsDeclaration": {
+            const reference = node.moduleReference;
+            if (reference?.type === "TSExternalModuleReference") add(reference.expression?.value, node.importKind === "type");
+            break;
+          }
+        }
       }
     }
   };
@@ -82,18 +101,118 @@ export function sourceSpecifiers(rootDir) {
  * @param {string} bundleText client bundle 文本
  * @returns {string[]} 去重后的 specifier 列表（保序）
  */
+/** 遍历 AST：栈式（不递归）+ 认 `type` 字段为字符串的节点；visitor 返回 false 表示不深入该子树。 */
+function walkAst(root: any, visit: (node: any) => boolean | void) {
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || typeof node !== "object" || typeof node.type !== "string") continue;
+    if (visit(node) === false) continue;
+    for (const key in node) {
+      if (key === "type" || key === "parent") continue;
+      const value = node[key];
+      if (Array.isArray(value)) {
+        for (const item of value) if (item && typeof item.type === "string") stack.push(item);
+      } else if (value && typeof value === "object" && typeof value.type === "string") stack.push(value);
+    }
+  }
+}
+
+/** 字符串字面量：普通 Literal 或无反引号插值的 TemplateLiteral（产物里 id 是反引号写的）。 */
+function stringLiteralOf(node) {
+  if (node?.type === "Literal" && typeof node.value === "string") return node.value;
+  if (node?.type === "TemplateLiteral" && node.expressions?.length === 0) {
+    const value = node.quasis?.[0]?.value?.cooked;
+    return typeof value === "string" ? value : null;
+  }
+  return null;
+}
+
+/**
+ * 模块包装对象：`{ id: <字符串>, factory: <函数> }`。只认这两个字段同时存在，不去管它是
+ * `window.__ModuleLoader__.load(…)` 还是 `__ModuleLoader__.load(…)` 调的——调用方的形状不是重点。
+ * 返回 factory 与它的第一个形参名（压缩后即 require）。
+ */
+function factoryOf(program: any): { param: string; fn: any } | null {
+  let found: { param: string; fn: any } | null = null;
+  walkAst(program, (node) => {
+    if (found) return false;
+    if (node.type !== "ObjectExpression") return true;
+    let id: string | null = null;
+    let fn: any = null;
+    for (const prop of node.properties) {
+      if (prop.type !== "Property") continue;
+      const key = prop.key?.name ?? prop.key?.value;
+      if (key === "factory") {
+        const value = prop.value;
+        if (value?.type === "ArrowFunctionExpression" || value?.type === "FunctionExpression") fn = value;
+      } else if (key === "id") {
+        id = stringLiteralOf(prop.value);
+      }
+    }
+    const p0 = fn?.params?.[0];
+    if (id && p0?.type === "Identifier") found = { param: p0.name, fn };
+    return true;
+  });
+  return found;
+}
+
+/**
+ * 从 client bundle 里抽出它使用的外部依赖。
+ * 两种姿势都要认：
+ *   · 未压缩/官方产物：字面 `require("spec")`；
+ *   · 我们自己压缩过的产物：工厂参数被改名（`factory:e=>{… e("spec")`）。
+ * externals 的可信来源是**原版** bundle；本函数同样用于事后校验我方产物有无“悬空外部引用”。
+ *
+ * 探 AST 而不探文本：压缩后局部变量全是单字母，`e("data-plugin")`、`e("hidden")` 这类
+ * 同名调用的字符串字面会被扫描器当成 require（上游 lint 文案就这么进了产物）。
+ * 限定为「factory 体内非嵌套函数部分」：模块顶层 require 都在那里，而嵌套函数里的同名调用
+ * 只能是 shadow，不是外部依赖。
+ * @param {string} bundleText client bundle 文本
+ * @returns {string[]} 去重后的 specifier 列表（保序）
+ */
 export function extractRequires(bundleText) {
   const text = String(bundleText ?? "");
-  const out: string[] = [];
-  const push = (s) => { if (s && !out.includes(s)) out.push(s); };
-  const banner = /factory\s*:\s*([A-Za-z_$][\w$]*)\s*=>/.exec(text);
-  if (banner) {
-    const re = new RegExp(banner[1].replace(/\$/g, "\\$") + "\\(\\s*[\"'`]([^\"'`]+)[\"'`]\\s*\\)", "g");
-    for (const m of text.matchAll(re)) push(m[1]);
+  const parsed = parseSync("client.js", text);
+  if (parsed.errors?.length) {
+    throw new Error(`client bundle 解析失败：${parsed.errors.map((e) => e.message).join("; ")}`);
   }
-  const literal = /require\(\s*["']([^"']+)["']\s*\)/g;
-  for (const m of text.matchAll(literal)) push(m[1]);
-  return out;
+  // 记源码位置：两种姿势的命中合并后按位置排，输出顺序就与产物写作顺序一致（与遍历方式无关）。
+  const hits: Array<{ spec: string; at: number }> = [];
+  const push = (node) => {
+    if (node?.arguments?.length !== 1) return;
+    const spec = stringLiteralOf(node.arguments[0]);
+    if (spec) hits.push({ spec, at: node.arguments[0].start ?? node.start ?? 0 });
+  };
+  // 姿势一：真 `require(...)` 调用（原版产物）。
+  walkAst(parsed.program, (node) => {
+    if (node.type !== "CallExpression") return true;
+    const callee = node.callee;
+    if (callee?.type === "Identifier" && callee.name === "require") push(node);
+    return true;
+  });
+  // 姿势二：工厂参数（被改名的 require）。
+  const factory = factoryOf(parsed.program);
+  if (factory) {
+    const param = factory.param;
+    const scan = (root) => {
+      walkAst(root, (node) => {
+        if (node.type === "FunctionExpression" || node.type === "ArrowFunctionExpression" || node.type === "FunctionDeclaration") return false;
+        if (node.type !== "CallExpression") return true;
+        const callee = node.callee;
+        if (callee?.type === "Identifier" && callee.name === param) push(node);
+        return true;
+      });
+    };
+    const body = factory.fn?.body;
+    if (body?.type === "BlockStatement") for (const statement of body.body) scan(statement);
+    else if (body) scan(body);
+  }
+  const seen = new Set();
+  return hits
+    .sort((a, b) => a.at - b.at)
+    .filter((hit) => (seen.has(hit.spec) ? false : (seen.add(hit.spec), true)))
+    .map((hit) => hit.spec);
 }
 
 /**
@@ -398,12 +517,11 @@ export async function buildIntegrations(integrations, { tag, mirrorDir = MIRROR,
       // 典型成因：上游 bundle 内联的第三方库（如 clsx）在本仓库 node_modules 里缺失，
       // 解析不到就被当成 external。处理：把该库加进 devDependencies（devDep 会被内联，不进运行时）。
       const produced = extractRequires(readFileSync(join(outDir, "client.js"), "utf8"));
-      // 产物侧抽取在**压缩后**会出假阳性（minifier 把工厂参数改成单字符，`e("data-plugin")`
-      // 这类同名调用的字符串字面会被误认成 require）。判据收紧为「确实是源码里的非相对导入」：
+      // 判据是「确实是源码里的非相对导入」：抽取本身已按 AST 排除压缩后的同名调用
+      // （`e("data-plugin")`、`e("copy")` 这类上游文案），imported 在这里做二次核对。
       // 只有这类 specifier 悬空才是真问题（clsx 就属于此类：源码 import 了它、产物 require 了它、
       // 而 externals 里没有它）。
       const dangling = produced.filter((s) => !externals.includes(s) && imported.has(s));
-      const noise = produced.filter((s) => !externals.includes(s) && !imported.has(s));
       // 4b-bis) 模块表闸：产物里每一个 require 的 specifier 都必须能被 loader 模块表答上。
       // 上面的 dangling 闸只看「externals 之外且源码里有的」——当 externals 本身算错时它会失效：
       // client-hmr 那次 fallback 把 eventsource-parser/stream 当成了 external，于是
@@ -418,9 +536,8 @@ export async function buildIntegrations(integrations, { tag, mirrorDir = MIRROR,
         return new Set([...words.platform, ...words.preloaded, ...declared]);
       })();
       if (tableWords !== null) {
-        // 只拿「确实是源码里导入过的词」来问：压缩后 `e("hidden")` / `e("copied")` 这类
-        // 同名调用的字符串字面会被 extractRequires 误认成 require（上游 lint 文案就是这么进
-        // 产物的），拿它们去问模块表只会得到假阳。代价是：若某个真外部词同时不是源码导入，
+        // 只拿「确实是源码里导入过的词」来问：抽取已排除压缩后的同名调用，但仍以源码事实为口径，
+        // 抽取多给一个词就多一次误判的机会。代价是：若某个真外部词同时不是源码导入，
         // 这里看不见它（那种情况下上面的 dangling 闸也看不见，而两闸合起来覆盖已足够）。
         // 问之前先做与 loader 同一个归一化：`<id>/client` 与裸包名指向同一份导出
         // （client-modules 的 stripClientSuffix）。不做这一步，alpha.3 起上游让它自己的
@@ -438,7 +555,6 @@ export async function buildIntegrations(integrations, { tag, mirrorDir = MIRROR,
       } else {
         log(`[integrations] ${short}: 读不到上游 platform.ts，跳过模块表闸`);
       }
-      if (noise.length) console.log(`[integrations] ${short}: 产物抽取忽略 ${noise.length} 个非导入字面（假阳性）：${noise.join(", ")}`);
       if (dangling.length) {
         throw new Error(
           `integration ${short}: 产物含悬空外部引用 ${dangling.join(", ")} —— ` +

@@ -62,10 +62,10 @@ function dropEmptySections(text) {
  * 纯函数（文本进、文本出），好让合并的尾部行为能被测试直接钉住。
  */
 export function mergeIntoFile(file, newSection, ver) {
-  const titleRe = new RegExp("^## \\[" + escapeRegExp(ver) + "\\]");
+  const titleRe = new RegExp("^## \\[" + RegExp.escape(ver) + "\\]");
   let oldBody = "";
   if (fs.existsSync(file)) {
-    oldBody = fs.readFileSync(file, "utf8").replace(new RegExp("^" + escapeRegExp(HEADER) + "\\s*\\n?"), "");
+    oldBody = fs.readFileSync(file, "utf8").replace(new RegExp("^" + RegExp.escape(HEADER) + "\\s*\\n?"), "");
   }
   // 头部（首段）同版本 → 替换整段（到下一个 ^## 前）
   if (titleRe.test(oldBody)) {
@@ -75,10 +75,6 @@ export function mergeIntoFile(file, newSection, ver) {
   }
   const rest = oldBody.trim();
   return HEADER + "\n\n" + newSection.trimEnd() + (rest ? "\n\n" + rest : "") + "\n";
-}
-
-function escapeRegExp(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 async function main() {

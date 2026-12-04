@@ -713,7 +713,9 @@ function installCrossSurfaceSelection(ctx: Context): void {
   const role = bridge.role
   // 只读会话流面只读不写：钉住时跳开共用选中，未钉住时跟随。
   const readOnly = role === 'stream'
-  if (role !== 'navigation' && role !== 'workspace' && !readOnly) return
+  // 整幅面（standalone）也参与：它现在是可独立打开的卡，主卡切会话时它要跟随。
+  // 不纳入时它只能靠 DSH 写 localStorage 单向往外传，反向一条路也没有。
+  if (role !== 'navigation' && role !== 'workspace' && role !== 'standalone' && !readOnly) return
   const read = bridge.readSelection
   const write = bridge.writeSelection
   const onChanged = bridge.onSelectionChanged

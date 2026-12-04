@@ -22,6 +22,8 @@
 // 按指南措辞 snapshot/app-task/reset + AppTaskRecordV2 字段实现），解析层对未知事件名/
 // 畸形 data 一律宽容降级（结构兜底）；断线重连指数退避；reset/断线都先 get() 对账；
 // 记录终态判定与审批 outcome 映射独立成纯函数（可单测）。
+import { createParser } from "eventsource-parser";
+
 import { errText } from "./err-text.ts";
 
 export const TERMINAL_STATUSES = ["completed", "failed", "canceled", "aborted"];
@@ -84,49 +86,37 @@ export function interpretWatchFrame(eventName: string | undefined, dataText: str
 }
 
 /**
- * SSE 增量解码器（纯状态机，跨 chunk 余量）。用法：
+ * SSE 增量解码器（跨 chunk 保留余量）。用法：
  *   const dec = createSseDecoder();
  *   for await chunk: const evs = dec.push(text); // evs = 本段内完整事件
  *   const tail = dec.end();                      // flush 残留块（容忍无尾空行）
  */
 export function createSseDecoder(): SseDecoder {
-  let pending = "";
-  const normalize = (s) => String(s).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  const parseBlock = (block) => {
-    const ev: SseEvent = { data: "" };
-    for (const rawLine of block.split("\n")) {
-      const line = rawLine.trimEnd();
-      if (line.startsWith(":")) continue; // 注释/心跳
-      if (line.startsWith("event:")) ev.event = line.slice(6).trim();
-      else if (line.startsWith("data:")) {
-        const piece = line.slice(5);
-        ev.data = ev.data ? ev.data + "\n" + (piece.startsWith(" ") ? piece.slice(1) : piece) : (piece.startsWith(" ") ? piece.slice(1) : piece);
-      }
-      // id:/retry: 忽略
-    }
-    if (ev.data !== "" || ev.event !== undefined) return ev;
-    return null;
+  let out: SseEvent[] = [];
+  // 帧解析交给标准实现：CRLF 被 chunk 切断、BOM 开头、`data:` 后的单个空格、注释行
+  // 这些边界都在它的职责里。手写版在 CRLF 跨 chunk 时会把一个事件拆成两个（前者丢 data、
+  // 后者丢 event），带 BOM 的首帧整条丢弃。
+  const parser = createParser({
+    onEvent(event) {
+      const ev: SseEvent = { data: event.data };
+      if (typeof event.event === "string" && event.event !== "") ev.event = event.event;
+      out.push(ev);
+    },
+  });
+  const take = (): SseEvent[] => {
+    const got = out;
+    out = [];
+    return got;
   };
   return {
     push(chunk) {
-      pending += normalize(chunk);
-      const out: SseEvent[] = [];
-      for (;;) {
-        const idx = pending.indexOf("\n\n");
-        if (idx < 0) break;
-        const block = pending.slice(0, idx);
-        pending = pending.slice(idx + 2);
-        const ev = parseBlock(block);
-        if (ev) out.push(ev);
-      }
-      return out;
+      parser.feed(String(chunk));
+      return take();
     },
     end() {
-      const rest = pending;
-      pending = "";
-      if (!rest.trim()) return [];
-      const ev = parseBlock(rest);
-      return ev ? [ev] : [];
+      // 只有空行才结束一个事件块；补一个空行把残留冲出来（容忍无尾空行）
+      parser.feed("\n\n");
+      return take();
     },
   };
 }
