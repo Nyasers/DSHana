@@ -185,6 +185,25 @@ async function settleCancelledTask(ctx, taskId: string, why: string, log) {
   }
 }
 
+/**
+ * 读一个会话的工作目录（reply 出卡的 `?cwd=` 与绑定记录用）。
+ *
+ * 排队路径在回执那一刻还没建会话，但目录是现成的（`session/list` 的投影里带着）——不读它，
+ * 那张卡就会比别的会话卡少一行目录。读不到返回 null（不编一个路径）。
+ */
+async function readSessionCwd(ctx, sessionId: string): Promise<string | null> {
+  if (!sessionId) return null;
+  try {
+    const value = await rpcCall(ctx, null, { method: "session/list", payload: {} });
+    const items = value && Array.isArray(value.items) ? value.items : [];
+    const row = items.find((it) => it && it.sessionId === sessionId) || null;
+    const cwd = row && typeof row.cwd === "string" ? row.cwd.trim() : "";
+    return cwd || null;
+  } catch {
+    return null;
+  }
+}
+
 /** 会话模型选择：provider/model 必填，推理强度可选（不传 = 由 DSH 决定）。 */
 type ModelSelection = { provider: string; model: string; reasoningEffort?: string };
 
@@ -524,7 +543,7 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
   const taskLabel =
     parsed.label || ((parsed.action === "send" ? "DSH 续会话" : "DSH 新任务") + "：" + parsed.taskText.slice(0, 30));
 
-  const runTask = async (pre?: { taskId: string; rpcId: string }) => {
+  const runTask = async (pre?: { taskId: string; rpcId: string; cwd?: string | null }) => {
     let taskId: string | null = pre ? pre.taskId : null;
     let sessionId: string | null = null;
     try {
@@ -711,7 +730,7 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
       const back = await ctx.tasks.update(taskId, {
         metadata: dshMetadataFor(task || {}, {
           action: parsed.action,
-          cwd: parsed.cwd || undefined,
+          cwd: parsed.cwd || (pre && pre.cwd) || undefined,
           sessionId,
           rpcId,
           timeoutSec,
@@ -778,6 +797,8 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
   // 这条也是“超时不再丢消息”的根据：工具回调在这里就返回了，等发生在后台，不占任何回调窗口。
   const runQueuedSend = async () => {
     const rpcId = nextRpcId();
+    // 回执里那个目录：排队路径没建会话，但会话目录在列表里现成（读不到就不带，不编）。
+    const cwd = await readSessionCwd(ctx, parsed.sessionId);
     let earlyTaskId = "";
     try {
       const created = await ctx.tasks.create({
@@ -810,10 +831,10 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
       rpcId,
       taskId: earlyTaskId,
       delivery: TASK_DELIVERY,
-      cwd: null,
+      cwd,
       status: "queued",
     });
-    return withSessionTurn(parsed.sessionId, () => runTask({ taskId: earlyTaskId, rpcId }));
+    return withSessionTurn(parsed.sessionId, () => runTask({ taskId: earlyTaskId, rpcId, cwd }));
   };
 
   const promise =
