@@ -12,6 +12,15 @@
 // 模块级 Map 键 = dshSessionId
 // （create 在 session.create 返回前按新 sessionId 同步占位，防 create 返回后立即 send
 // 重叠）。不同 session 互不共享队列。
+//
+// **插话（reply mode=steer）不进这条队列**：锁要拿到任务终态才放，而插话必须落到「正在跑的
+// 那一轮」的下一步，排队等于让它永远插不进去。它不产生新的工作单元（消息并进别人那一轮，
+// 终态与结果都归已有任务），所以绕开没有任何并发代价；准入由 running 判定把关，见
+// session-run.ts 的 steerRefusal。
+//
+// 同一张 Map 又是 queue（send）的准入判据：问一句 isSessionTurnBusy，有活就立即拒。
+// 有活还硬发只能等，而工具回调 30s 上限会先把那条消息丢掉（实机验过：掐断后连任务记录都
+// 没建出来），所以“会不会等”必须在这里问，不能等它真的等。
 const sessionTurnQueues = new Map();
 
 export async function withSessionTurn(sessionKey, run) {
@@ -32,6 +41,18 @@ export async function withSessionTurn(sessionKey, run) {
       sessionTurnQueues.delete(sessionKey);
     }
   }
+}
+
+/**
+ * 这条会话是否已有提交占着队列（= 队列里那条链还没放）。
+ *
+ * 它不是“会话在不在跑”的全部事实（DSH 自己也可能有一轮在跑，比如用户在卡里直接打的字），
+ * 而是“再发一条 send 会不会被我们自己的串行化卡住”的**精确**判据：锁就是这条会话的工作
+ * 单元占位，存在即代表着“前一条还没到终态，现在提交只能等”。send 用它做准入，
+ * 把“卡 30 秒再静默丢消息”换成一句立刻可执行的错误。
+ */
+export function isSessionTurnBusy(sessionKey: string): boolean {
+  return sessionTurnQueues.has(sessionKey);
 }
 
 /**

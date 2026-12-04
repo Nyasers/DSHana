@@ -81,6 +81,8 @@ test("每个子命令只认自己的字段：open 看不到 approvalId，approve
   assert.equal(byCommand.reply.properties.cwd, undefined, "cwd 只属于 open（reply 沿用会话已有 cwd）");
   assert.ok(byCommand.open.properties.agentPreset, "agentPreset 只属于 open（预设钉在会话上）");
   assert.equal(byCommand.reply.properties.agentPreset, undefined, "reply 不该有 agentPreset");
+  assert.deepEqual(byCommand.reply.properties.mode.enum, ["queue", "steer"], "reply 的投递方式是二选一（排队另起一轮 / 插进正在跑的那一轮）");
+  assert.equal(byCommand.open.properties.mode, undefined, "mode 只属于 reply（open 永远是新一轮）");
   assert.ok(byCommand.open.required.includes("cwd"));
   assert.ok(byCommand.open.required.includes("task"));
   assert.ok(byCommand.approve.required.includes("approvalId"));
@@ -95,6 +97,7 @@ test("校验失败：未知 action / 未知顶层键 / 缺必填 / 越界 outcom
     [{ action: "open", task: "t", cwd: "C:\\w", bogus: 1 }, /unrecognized_keys|Unrecognized key/],
     [{ action: "open", cwd: "C:\\w" }, /task/],
     [{ action: "approve", approvalId: "a", outcome: "allow" }, /Invalid option|allowed-once/],
+    [{ action: "reply", task: "t", sessionId: "session-0f0e0d0c-0b0a-4009-0807-060504030201", mode: "interrupt" }, /Invalid option|queue/],
   ];
 
   for (const [input, re] of cases) {

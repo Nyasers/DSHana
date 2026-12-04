@@ -87,6 +87,8 @@ export interface TaskCancelMark {
 export interface TaskBinding {
   taskId: string;
   dshSessionId: string;
+  /** 排队中的 reply 记的会话坐标（还没绑定；桥与索引都不读这一格）。 */
+  queuedFor?: string | null;
   /** 内部动作词汇 create / send；记录里没有则 null。 */
   action: "create" | "send" | null;
   rpcId: string;
@@ -136,13 +138,16 @@ export function taskBindingOf(record: any): TaskBinding | null {
   if (!record || typeof record !== "object") return null;
   const dsh = dshObjectOf(record);
   if (!dsh) return null;
-  const sessionId = dsh.sessionId;
-  if (!isValidSessionId(sessionId)) return null;
+  // 两种坐标：已绑定（sessionId，桥与索引只认这一格）与排队中（queuedFor，句柄路径认它）。
+  const sessionId = isValidSessionId(dsh.sessionId) ? (dsh.sessionId as string) : "";
+  const queuedFor = isValidSessionId(dsh.queuedFor) ? (dsh.queuedFor as string) : "";
+  if (!sessionId && !queuedFor) return null;
   const taskId = typeof record.taskId === "string" ? record.taskId : "";
   if (!taskId) return null;
   return {
     taskId,
-    dshSessionId: sessionId as string,
+    dshSessionId: sessionId,
+    queuedFor: queuedFor || null,
     action: dsh.action === "send" ? "send" : dsh.action === "create" ? "create" : null,
     rpcId: typeof dsh.rpcId === "string" ? dsh.rpcId : "",
     timeoutSec: finiteOrNull(dsh.timeoutSec),

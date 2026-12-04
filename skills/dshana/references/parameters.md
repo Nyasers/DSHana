@@ -28,6 +28,7 @@ array. Cross-field rules that no argument schema can express — a target must b
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `task` | string | yes | Message to send |
+| `mode` | `queue` \| `steer` | no | queue (default) = a new turn under a new task; steer = join the turn that is running (accepts task/target only; no new task, no model change) |
 | `timeout` | number | no | Seconds; defaults to the App's defaultTimeoutSec |
 | `reasoningEffort` | string | no | Reasoning effort (host-side levels) |
 | `provider` | string | no | Explicit provider for this request only |

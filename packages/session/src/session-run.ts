@@ -25,12 +25,19 @@
 // 词汇映射：工具面动作是 open/reply（见 packages/tools/src/actions/open.ts、packages/tools/src/actions/reply.ts），本模块内部沿用
 // create/send 描述「新建会话 / 续已有会话」这两个动作，映射在 packages/tools/src/actions/open.ts 与
 // packages/tools/src/actions/reply.ts 的 submit 调用处完成。
+//
+// 插话（工具面 reply mode=steer）是另一条更短的路：submitDshSteer 不建宿主任务、不进
+// 串行队列、不带模型选择，只做 session/list 判 running → session/prompt(mode:steer)。
+// 理由与代价写在那个函数的注释里（一条：锁拿到终态才放，排队等锁就永远插不进正在跑的那一轮）。
+//
+// send 遇到同会话已有的提交时不再硬等（硬等会撞 30s 回调上限并把消息静默丢掉，实机验过）：
+// 任务先建、回执先回（status=queued），prompt 在锁后面等，见 runQueuedSend。
 import { isAbsolute } from "node:path";
 import { appCtx, appDataDir } from "@dshana/runtime/app-runtime.ts";
-import { ensureManagedRuntime } from "@dshana/runtime/managed-runtime.ts";
+import { ensureManagedRuntime, managedRuntimeState } from "@dshana/runtime/managed-runtime.ts";
 import { nextRpcId } from "@dshana/shared/rpc-envelope.ts";
-import { isValidSessionId, dshMetadataFor } from "@dshana/shared/task-binding.ts";
-import { withSessionTurn, enterSessionTurn } from "./session-serialize.ts";
+import { isValidSessionId, dshMetadataFor, isTerminalTaskStatus, taskBindingOf } from "@dshana/shared/task-binding.ts";
+import { withSessionTurn, enterSessionTurn, isSessionTurnBusy } from "./session-serialize.ts";
 import { callerPlanDeps, resolveCallerPlan } from "@dshana/models/caller-model.ts";
 import { serviceBase } from "@dshana/runtime/service-base.ts";
 import { rpcViaControl, invokeControl } from "@dshana/runtime/controller.ts";
@@ -82,6 +89,119 @@ export function normalizeCreateSend({ action, input }: { action?: unknown; input
     model,
     timeoutSec: Number(input && input.timeout) > 0 ? Number(input.timeout) : null,
   };
+}
+
+/**
+ * steer（插话）入参归一：只认「往正在跑的那一轮塞一条消息」这一件事。
+ *
+ * task/sessionId 的校验与 send 完全一样（直接复用 normalizeCreateSend，预设那条拒绝也一并继承），
+ * 再把只有宿主任务或新一轮用得上的字段全部拒掉：steer 不建宿主任务、不改会话模型、也没有
+ * 自己的执行时限。静默丢掉这些值，调用方会以为它生效了。
+ */
+export function normalizeSteer({ input }: { input?: any } = {}) {
+  const parsed = normalizeCreateSend({ action: "send", input: input || {} });
+  const refused: string[] = [];
+  if (parsed.label) refused.push("label");
+  if (parsed.timeoutSec) refused.push("timeout");
+  if (parsed.reasoningEffort) refused.push("reasoningEffort");
+  if (parsed.provider) refused.push("provider");
+  if (parsed.model) refused.push("model");
+  if (refused.length > 0) {
+    throw new Error(
+      "steer accepts only task (plus its target): got " + refused.join(", ") + ". " +
+        "It joins the turn that is already running, so it opens no task to name (label), has no execution timeout of its own (timeout), " +
+        "and cannot change the model mid-turn (provider/model/reasoningEffort). Send those with mode=queue instead.",
+    );
+  }
+  return { action: "steer", taskText: parsed.taskText, sessionId: parsed.sessionId };
+}
+
+/**
+ * 插话可行性 = 有一轮会吃掉这条消息（纯函数）。两条证据，满足任一条即可：
+ *
+ *   · `row.running`：运行时说这个会话正在跑一轮；
+ *   · `taskLive`：句柄路径下那条宿主任务还没终态——它的 prompt 已被接受、轮次已排队或正在启
+ *     动。这一条不能省：`prompt` 被接受与 turn 真正开跑之间有窗口，那段时间 running 还是 false，
+ *     但插话会在那一轮的第一个步骤之后被 claim（turn 的第一步 claim next-turn，后续步骤 claim
+ *     next-step），顺序不会乱。拿这个窗口当「没在跑」会逼调用方改用 queue，而 queue 在那个时刻
+ *     必然排队等那一轮跑完——工具回调 30s 上限先到，于是两边都做不成。
+ *
+ * 两条都不成立 = 真的没有在飞的东西：DSH 会把这条 steer 当成新一轮的开局，而那一轮没有任何宿主
+ * 任务跟着，输出无处回投。这种情况才拒，且只能指向「另起一轮」——没有可以并进去的轮次时，剩下的
+ * 语义就是新任务（queue），跟快慢无关（queue 是次序，不是提交捷径）。
+ *
+ * @param row - 会话列表里该会话的摘要行（找不到传 null）
+ * @param taskLive - 句柄路径下那条宿主任务是否未终态（凭证路径拿不到就传 false）
+ * @returns 拒绝理由；可插话返回 null
+ */
+export function steerRefusal({ row, taskLive }: { row: { sessionId?: string; running?: boolean } | null; taskLive?: boolean }): Error | null {
+  if (row && row.running === true) return null;
+  if (taskLive === true) return null;
+  if (!row) {
+    return new Error(
+      "steer target session not found in the runtime's session list: there is nothing to join. " +
+        "Check the sessionId (or the taskId handle), then send it as a plain reply — that appends a new turn under a new task.",
+    );
+  }
+  return new Error(
+    "cannot steer: session " + String(row.sessionId || "") + " has nothing in flight (the runtime reports it as not running, and no live task is bound to it). " +
+      "A steering message would start a turn that no host task tracks, so its output would never come back. " +
+      "Send it as a plain reply instead: with nothing to join, the remaining semantic is a new turn under a new task.",
+  );
+}
+
+/** 受管 runtime 不在 ready 时插话的拒绝理由（turn 活在 runtime 进程里，它不在跑就一定没有轮次在跑）。 */
+export function steerRuntimeRefusalText(phase: string): string {
+  return (
+    "cannot steer: the managed runtime is not up (phase " + String(phase || "unknown") + "), so no turn of this session can be running. " +
+    "Send it as a plain reply — that starts the runtime and appends a new turn under a new task."
+  );
+}
+
+/**
+ * 排队中的 reply 是否已不该再提交（纯函数，入参是宿主任务记录）。
+ *
+ * 两条证据：我们自己的 close 写的取消标记；或宿主已把它判成终态（用户在任务 chip 上按了停止）。
+ * 只看记录本身、不靠 SSE——这个判定只发生在**即将绑定提交**的那一刻，快照就够。
+ *
+ * @param record - ctx.tasks.get 的返回（拿不到传 null）
+ * @returns 命中时的原因串（写进日志），没命中返回 null
+ */
+export function queuedCancelReason(record: any): string | null {
+  if (!record) return "record-missing";
+  const status = String((record as any).status || "");
+  if (isTerminalTaskStatus(status)) return "task-" + status;
+  const binding = taskBindingOf(record);
+  if (binding && binding.cancel) return "cancel-mark";
+  return null;
+}
+
+/** 把一条还没提交就作废的 reply 结算成 canceled（已终态的不重复结）。 */
+async function settleCancelledTask(ctx, taskId: string, why: string, log) {
+  try {
+    await ctx.tasks.cancel(taskId, "queued reply cancelled before submission (" + why + ")");
+  } catch (e) {
+    log?.warn?.("[dsh-session] 排队中的 reply 结算失败（" + why + "）：" + errText(e));
+  }
+}
+
+/**
+ * 读一个会话的工作目录（reply 出卡的 `?cwd=` 与绑定记录用）。
+ *
+ * 排队路径在回执那一刻还没建会话，但目录是现成的（`session/list` 的投影里带着）——不读它，
+ * 那张卡就会比别的会话卡少一行目录。读不到返回 null（不编一个路径）。
+ */
+async function readSessionCwd(ctx, sessionId: string): Promise<string | null> {
+  if (!sessionId) return null;
+  try {
+    const value = await rpcCall(ctx, null, { method: "session/list", payload: {} });
+    const items = value && Array.isArray(value.items) ? value.items : [];
+    const row = items.find((it) => it && it.sessionId === sessionId) || null;
+    const cwd = row && typeof row.cwd === "string" ? row.cwd.trim() : "";
+    return cwd || null;
+  } catch {
+    return null;
+  }
 }
 
 /** 会话模型选择：provider/model 必填，推理强度可选（不传 = 由 DSH 决定）。 */
@@ -332,6 +452,8 @@ export interface DshSubmitLoc {
   taskId: string;
   delivery: string;
   cwd?: string | null;
+  /** queued = 已登记为任务但还没提交（前一条还在跑），提交在锁后面等。 */
+  status?: "queued";
 }
 
 /** 提交句柄：ready 在 prompt 被接受后 resolve 定位键；promise 是后台生命周期（等终态、释放锁）。 */
@@ -389,6 +511,12 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
   const parsed = normalizeCreateSend({ action, input });
   // 只验 create：send 的 cwd 沿用会话已有值，而那一刻的目录在建立会话时已经验过
   if (parsed.action === "create") assertAbsoluteSessionCwd(parsed.cwd);
+
+  // send 碰到同会话已有的提交：不再硬等（硬等会撞 30s 回调上限并把消息静默丢掉，实测），
+  // 改走排队路径：任务先建、回执先回，prompt 在锁后面等。锁本身是这个判据——它是「这条会话
+  // 有活着的工作单元」的占位。
+  const queuedSend = parsed.action === "send" && isSessionTurnBusy(parsed.sessionId);
+
   const ctx = appCtx();
   const dataDir = appDataDir();
   if (!ctx || !dataDir) {
@@ -415,8 +543,8 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
   const taskLabel =
     parsed.label || ((parsed.action === "send" ? "DSH 续会话" : "DSH 新任务") + "：" + parsed.taskText.slice(0, 30));
 
-  const runTask = async () => {
-    let taskId: string | null = null;
+  const runTask = async (pre?: { taskId: string; rpcId: string; cwd?: string | null }) => {
+    let taskId: string | null = pre ? pre.taskId : null;
     let sessionId: string | null = null;
     try {
       // ⓪ agent preset 预检（仅 create；在建宿主任务之前）
@@ -426,7 +554,7 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
       //   （broken 的项报它挂不起来的原因，不说名字不存在）。
       //   fail-open：读不到 roster 就放行——一次读取抖动不该把合法名字一起拒掉；真错的
       //   名字由 DSH 自己拒（同一条 not-found，只是没有候选）。
-      if (parsed.agentPreset) {
+      if (parsed.agentPreset && !pre) {
         let rows: Awaited<ReturnType<typeof readPresetRoster>> | null = null;
         try {
           rows = await readPresetRoster(ctx);
@@ -441,33 +569,54 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
       }
 
       // ① Hana task 创建（callToken 专用一次；taskId 是稳定句柄）
+      // 排队路径（pre）下任务已经建好了：轮到自己时先确认它还没被取消。两条证据——我们的 close
+      // 写的取消标记，或宿主已把它判成终态（用户在任务 chip 上按了停止）。命中就结算成 canceled，
+      // 不提交——这是“排队中的 reply 能被取消”的唯一落脚点，不靠 SSE 也能在提交前看到。
       let task;
-      try {
-        task = await ctx.tasks.create({
-          callToken: token,
-          label: taskLabel,
-          // 档位显式声明：宿主默认就是这两个（有令牌 ⇒ session；delivery 默认 next-turn），
-          // 写出来是为了不吃隐式默认——改默认值不会静默改变本 App 的形状（APPS.md
-          // “后台任务与审批”节：档位只在创建时确定，update 改不了）。
-          // 我们要 next-step：结果贴回下一个输入点，不必让模型为等结果结束回合。
-          // create 时 DSH 会话尚未诞生，sessionId 由建会话后的 update 回写。
-          scope: "session",
-          delivery: TASK_DELIVERY,
-          // 工具面不挂流内卡，对话底部的任务 chip 是这道会话唯一的常驻可见入口；
-          // 显式 show 与上面两档同理，不吃隐式默认。
-          chipVisibility: "show",
-          metadata: {
-            dsh: {
-              action: parsed.action,
-              cwd: parsed.cwd || undefined,
-              sessionId: parsed.sessionId || undefined,
-              // 提示词摘要**不进**宿主记录：那是用户内容，宿主任务记录是共享面。
-              timeoutSec: parsed.timeoutSec || undefined,
+      if (pre) {
+        let rec: any = null;
+        try {
+          rec = await ctx.tasks.get(pre.taskId);
+        } catch (e) {
+          throw new Error("queued reply: host task record is unreadable (" + errText(e) + ")");
+        }
+        const why = queuedCancelReason(rec);
+        if (why) {
+          logLine(log, "[dsh-session] 排队中的 reply 不再提交（" + why + "）task=" + pre.taskId);
+          if (rec && !isTerminalTaskStatus((rec as any).status)) {
+            await settleCancelledTask(ctx, pre.taskId, why, log);
+          }
+          return null;
+        }
+        task = rec;
+      } else {
+        try {
+          task = await ctx.tasks.create({
+            callToken: token,
+            label: taskLabel,
+            // 档位显式声明：宿主默认就是这两个（有令牌 ⇒ session；delivery 默认 next-turn），
+            // 写出来是为了不吃隐式默认——改默认值不会静默改变本 App 的形状（APPS.md
+            // “后台任务与审批”节：档位只在创建时确定，update 改不了）。
+            // 我们要 next-step：结果贴回下一个输入点，不必让模型为等结果结束回合。
+            // create 时 DSH 会话尚未诞生，sessionId 由建会话后的 update 回写。
+            scope: "session",
+            delivery: TASK_DELIVERY,
+            // 工具面不挂流内卡，对话底部的任务 chip 是这道会话唯一的常驻可见入口；
+            // 显式 show 与上面两档同理，不吃隐式默认。
+            chipVisibility: "show",
+            metadata: {
+              dsh: {
+                action: parsed.action,
+                cwd: parsed.cwd || undefined,
+                sessionId: parsed.sessionId || undefined,
+                // 提示词摘要**不进**宿主记录：那是用户内容，宿主任务记录是共享面。
+                timeoutSec: parsed.timeoutSec || undefined,
+              },
             },
-          },
-        });
-      } catch (e) {
-        throw new Error("failed to create the Hana task: " + errText(e));
+          });
+        } catch (e) {
+          throw new Error("failed to create the Hana task: " + errText(e));
+        }
       }
       taskId = task && task.taskId;
       if (!taskId) throw new Error("ctx.tasks.create did not return taskId (host contract violation)");
@@ -575,17 +724,39 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
       //    执行超时与审批超时也随它下传（受管 runtime 读不到 App settings；0 = 宿主不自动拒绝）。
       //    写全量 dsh 对象：tasks.update 的 metadata 是整体替换还是浅合并，宿主契约没写死，
       //    给全量在两种语义下都正确。写失败抛错——绑定没落地 = 任务拿不到结果，不能当没事。
-      const rpcId = nextRpcId();
+      //
+      //    排队路径的 base 必须现读：任务是在进锁之前建的，`task` 是那一刻的快照，而等锁这段时间里
+      //    可能有人写了取消标记（close）或直接把它抹了（用户按停止）。拿旧快照当 base 去写全量
+      //    dsh，恰好会把那枚标记抹掉，于是“已取消”的消息照样发出去——这是提交前最后一道闸，不能省。
+      const rpcId = pre ? pre.rpcId : nextRpcId();
+      if (pre) {
+        let fresh: any = null;
+        try {
+          fresh = await ctx.tasks.get(taskId);
+        } catch (e) {
+          throw new Error("queued reply: host task record is unreadable at submit time (" + errText(e) + ")");
+        }
+        const why = queuedCancelReason(fresh);
+        if (why) {
+          logLine(log, "[dsh-session] 排队中的 reply 在提交前被作废（" + why + "）task=" + taskId);
+          if (fresh && !isTerminalTaskStatus((fresh as any).status)) await settleCancelledTask(ctx, taskId, why, log);
+          return null;
+        }
+        if (fresh) task = fresh;
+      }
       const timeoutSec = resolveTaskTimeoutSec(parsed.timeoutSec);
       const approvalTimeoutMs = resolveApprovalTimeoutMs();
       const back = await ctx.tasks.update(taskId, {
         metadata: dshMetadataFor(task || {}, {
           action: parsed.action,
-          cwd: parsed.cwd || undefined,
+          cwd: parsed.cwd || (pre && pre.cwd) || undefined,
           sessionId,
           rpcId,
           timeoutSec,
           approvalTimeoutMs,
+          // 绑定成立后排队坐标就过期了：显式写 null（而不是省掉）——合并语义下省掉会把
+          // 旧值留下，写成 null 则两种合并语义都得到“没有这一格”。
+          ...(pre ? { queuedFor: null } : {}),
         }),
       });
       if (!back || !back.taskId) {
@@ -640,9 +811,57 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
     }
   };
 
+  // 排队路径（仅 send 且同会话已有活在跑）：
+  //   ① 先把任务建出来、回执立刻就回——taskId 从这一刻起就是这条 reply 自己的句柄；
+  //   ② 元数据只写 `queuedFor`、不写 `sessionId`：两座桥按 sessionId 归因，读不到就不认领，
+  //      正好让这条在锁后面等，不会出现「同一会话两个活任务互吃终态」；
+  //   ③ 轮到自己时先看它还在不在（取消标记 / 宿主已终结），再绑定 + 提交。
+  // 这条也是“超时不再丢消息”的根据：工具回调在这里就返回了，等发生在后台，不占任何回调窗口。
+  const runQueuedSend = async () => {
+    const rpcId = nextRpcId();
+    // 回执里那个目录：排队路径没建会话，但会话目录在列表里现成（读不到就不带，不编）。
+    const cwd = await readSessionCwd(ctx, parsed.sessionId);
+    let earlyTaskId = "";
+    try {
+      const created = await ctx.tasks.create({
+        callToken: token,
+        label: taskLabel,
+        scope: "session",
+        delivery: TASK_DELIVERY,
+        chipVisibility: "show",
+        metadata: {
+          dsh: {
+            action: parsed.action,
+            cwd: parsed.cwd || undefined,
+            // 会话坐标写在 queuedFor：句柄路径（resolveTarget）认它，桥不认它。
+            queuedFor: parsed.sessionId,
+            rpcId,
+            timeoutSec: parsed.timeoutSec || undefined,
+          },
+        },
+      });
+      earlyTaskId = String((created && created.taskId) || "");
+      if (!earlyTaskId) throw new Error("ctx.tasks.create did not return taskId (host contract violation)");
+    } catch (e) {
+      const err = new Error("failed to create the Hana task: " + errText(e));
+      rejectReady(err);
+      throw err;
+    }
+    resolveReady({
+      action: "send",
+      sessionId: parsed.sessionId,
+      rpcId,
+      taskId: earlyTaskId,
+      delivery: TASK_DELIVERY,
+      cwd,
+      status: "queued",
+    });
+    return withSessionTurn(parsed.sessionId, () => runTask({ taskId: earlyTaskId, rpcId, cwd }));
+  };
+
   const promise =
     parsed.action === "send"
-      ? withSessionTurn(parsed.sessionId, runTask) // 同会话 send 串行
+      ? (queuedSend ? runQueuedSend() : withSessionTurn(parsed.sessionId, () => runTask()))
       : runTask();
   // 后台 promise 兜底：ready reject 已同步抛给调用方；promise 自身拒绝只记日志
   promise.catch((e) => {
@@ -651,4 +870,121 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
     } catch { /* 忽略 */ }
   });
   return { promise, ready };
+}
+
+/** 插话定位键（没有任务：这条消息并进别人那一轮）。 */export interface DshSteerLoc {
+  sessionId: string;
+  rpcId: string;
+  /** 会话的工作目录（取自会话列表；卡片与回执用它定位）。 */
+  cwd: string | null;
+}
+
+/**
+ * steer 提交入口（packages/tools/src/actions/reply.ts 在 mode=steer 时调用）。
+ *
+ * 与 submitDshTask 的区别是会做减法的那几处，每一处都有代价：
+ *   · **不建宿主任务**：插话并进正在跑的那一轮，那条轮次的终态与结果都归已有的任务，再建一个
+ *     绑定同一 sessionId 的任务只会让两座桥争同一个会话；
+ *   · **不取同会话串行化锁**：锁要拿到任务终态才放，插话要是排队等锁就永远插不进正在跑的那一轮；
+ *   · **不带模型选择**：一轮已经选好模型，中途换路由既不可靠也没有意义；
+ *   · **不启动 runtime**：runtime 不在 ready 就说明没有任何轮次在跑（turn 活在那个进程里），
+ *     为拒绝一句插话把整个 DSH 启动起来不划算。
+ * 准入看两条证据（见 steerRefusal）：会话正在跑，或句柄那条任务还没终态（轮次已排队/正在启动）。
+ *
+ * @param input - 工具面原始入参（task 与目标必需，其余字段由 normalizeSteer 拒掉）
+ * @param taskId - 句柄路径解出的宿主任务 id（凭证路径没有，传空）：它是「有没有东西在飞」的第二条证据
+ */
+export async function submitDshSteer({
+  input,
+  taskId = "",
+  log,
+}: { input: any; taskId?: string; log?: { info?: (msg: string) => void; warn?: (msg: string) => void } }): Promise<DshSteerLoc> {
+  const parsed = normalizeSteer({ input });
+  const ctx = appCtx();
+  if (!ctx) throw new Error("App runtime not initialized (apply did not inject host ctx)");
+  const phase = managedRuntimeState().phase;
+  if (phase !== "ready") throw new Error(steerRuntimeRefusalText(phase));
+
+  let row: { sessionId?: string; running?: boolean; cwd?: string } | null = null;
+  try {
+    const value = await rpcCall(ctx, null, { method: "session/list", payload: {} });
+    const items = value && Array.isArray(value.items) ? value.items : [];
+    row = items.find((it) => it && it.sessionId === parsed.sessionId) || null;
+  } catch (e) {
+    // 读不到列表 = 判不了「在不在跑」。fail-closed：不猜、不降级成 queue（那会静默换一种交付形状）。
+    throw new Error("cannot steer: the session list is unreadable, so whether a turn is running is unknown (" + errText(e) + ")");
+  }
+
+  // 第二条证据：句柄那条任务还活着（非终态）就说明它的轮次已排队或正在启动，插话会在那一轮的
+  // 第一个步骤之后被 claim。读不到记录 = 判不了，同样 fail-closed。
+  let taskLive = false;
+  const tid = String(taskId || "").trim();
+  if (tid) {
+    try {
+      const rec = ctx.tasks && typeof ctx.tasks.get === "function" ? await ctx.tasks.get(tid) : null;
+      taskLive = Boolean(rec) && !isTerminalTaskStatus((rec as any).status);
+    } catch (e) {
+      throw new Error("cannot steer: the bound task record is unreadable, so whether a turn is in flight is unknown (" + errText(e) + ")");
+    }
+  }
+
+  const refusal = steerRefusal({ row, taskLive });
+  if (refusal) throw refusal;
+
+  const rpcId = nextRpcId();
+  try {
+    await rpcCall(ctx, null, {
+      method: "session/prompt",
+      rpcId,
+      payload: {
+        sessionId: parsed.sessionId,
+        mode: "steer",
+        content: [{ type: "text", text: parsed.taskText }],
+      },
+    });
+  } catch (e) {
+    const code = (e as any)?.code ? String((e as any).code) + " " : "";
+    throw new Error("steer was not accepted by DSH（" + code + errText(e) + "）");
+  }
+  logLine(log, "[dsh-session] 插话已提交（steer）session=" + parsed.sessionId + " rpcId=" + rpcId);
+  return { sessionId: parsed.sessionId, rpcId, cwd: row && typeof row.cwd === "string" && row.cwd ? row.cwd : null };
+}
+
+/**
+ * 开机对账：把上一个进程留下的「排到一半」的 reply 结算掉。
+ *
+ * 排队中的 reply 靠本进程里一条后台链等锁提交；进程一没（重启 / 重载 / 崩），那条链就没了，而任务
+ * 已经建出来了——于是它永远停在非终态，界面上是一条永远在跑的任务，也不会有人来提交它。
+ *
+ * 开机时不可能有合法的排队链（都在上一个进程里），所以「只有 queuedFor、没有 sessionId、且非终态」
+ * 就是孤儿，直接 cancel。fail-open：列表读不到就跳过（下次开机再收），单条失败不拖累其它。
+ *
+ * @returns 本次结算的条数（日志与诊断用）
+ */
+export async function cancelOrphanQueuedReplies(ctx, log): Promise<number> {
+  const tasks = ctx && ctx.tasks;
+  if (!tasks || typeof tasks.list !== "function") return 0;
+  let rows: any[] = [];
+  try {
+    const listed = await tasks.list();
+    rows = Array.isArray(listed) ? listed : [];
+  } catch (e) {
+    log?.warn?.("[dshana] 开机对账：宿主任务列表读不到，跳过（" + errText(e) + "）");
+    return 0;
+  }
+  let settled = 0;
+  for (const rec of rows) {
+    if (!rec || typeof rec !== "object") continue;
+    const binding = taskBindingOf(rec);
+    if (!binding || binding.dshSessionId || !binding.queuedFor) continue; // 已绑定 / 不是排队记录
+    if (isTerminalTaskStatus((rec as any).status)) continue;
+    try {
+      await tasks.cancel(rec.taskId, "orphaned queued reply: the App process that would have submitted it is gone");
+      settled += 1;
+    } catch (e) {
+      log?.warn?.("[dshana] 开机对账：结算 " + rec.taskId + " 失败（" + errText(e) + "）");
+    }
+  }
+  if (settled > 0) log?.info?.("[dshana] 开机对账：已把 " + settled + " 条排队中的 reply 结算掉");
+  return settled;
 }
