@@ -408,17 +408,15 @@ export function AppFrame({
       <div className={css.bottomRow} data-shell-bottom {...inertProps(drawerOpen)}>
         {renderSlot('shell.bottom', {})}
       </div>
-      {/* 局部面只有 FP（navigation）：它寄居在主卡的窗口里，列与 chrome 都不是自己的，
-          app 级 overlay 不归它挂。其余面（workspace 主卡 / stream 会话卡 / standalone 拆窗）
-          各自就是一幅 app 视图，自己拥有这一层。门必须按“排掉局部面”写而不是枚举整幅面：
-          同一套插件集在每个面上各挂一遍，注册到 `shell.overlay` 的条目否则会在每个文档里
-          各渲染一份（用户插件尤其明显）。FP 里发起的那些面由整幅面经 surface-bridge 的
-          overlay 意图通道（publishIntent / registerIntentLanding）落地。 */}
-      {surface !== 'navigation' && (
-        <div className={css.overlayLayer} data-shell-overlay>
-          {overlays}
-        </div>
-      )}
+      {/* 局部面（FP / navigation）也挂这一层：右键菜单、workspace 的重命名与归档对话框、各类
+          toast 都注册在 `shell.overlay` 上，不挂这一层它们在 FP 里就没有挂载点（右键完全无反应；
+          菜单本体是 portal 到 body 的 fixed 层，跟越界裁剪无关）。
+          代价是这套条目在每个文档各渲染一份：它们各自读本文档的 store，主卡上的操作点亮不了
+          FP 的实例；跨面的只有 intent 通道（boot-state / selection / panel-view），不走这一层。
+          同一份全局提示同时在两面出现的情形留在实机验证。 */}
+      <div className={css.overlayLayer} data-shell-overlay>
+        {overlays}
+      </div>
       {leadingMounted && (
         <div className={css.leadingSeat} data-shell-leading {...inertProps(drawerOpen)}>
           {leading}
