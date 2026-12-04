@@ -14,9 +14,11 @@ standalone（上游整幅 UI）。
 | FP `navigation` | 纯侧栏单列，轨道整幅 `minmax(0,1fr)`，侧栏宽度取整框宽 |
 | 设置 `settings` | 侧栏槽位横跨全轨（`settingsCol`） |
 | 拆窗 `standalone` | 侧栏 + 中列 + 右列，带拖柄 |
+| 会话流 `stream` | 中列 + 右列，带右列拖柄；没有侧栏轨（会话列表归 DSH 自己的侧栏，取出的会话卡不带） |
 
-轨道模板固定三条、列各自认领 `grid-column`（CSS overlay），不看渲染集拼模板。按渲染集拼轨曾把
-`centerCol` 落进 56px 侧栏轨（真机 56px 挤压）。
+轨道模板按面给：三列面三条轨（侧栏 / 中列 / 右列），`stream` 两条轨（中列 / 右列，中列是第 1 列、
+右列是第 2 列，CSS overlay 各自认领 `grid-column`），`navigation` 一条轨。按渲染集拼轨曾把
+`centerCol` 落进 56px 侧栏轨（真机 56px 挤压），所以模板仍是写死的几条，不随渲染结果变。
 
 `columns.ts` 不进 overlay：0.1.6 的 `computeColumns` 有第四参 `collapsedWidth`（0 = 把列整条藏掉，
 否则是收起宽度），与 `sidebarPresent` 同槽位、语义更宽，本地 delta 归零；改由 `AppFrame` 传「本面

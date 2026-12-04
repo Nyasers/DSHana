@@ -158,7 +158,8 @@ export function AppFrame({
     settings: 'settings',
     standalone: 'standalone',
     workspace: 'workspace',
-    // 会话流：只有中列（见下方渲染分支）。输入卡保留，可直接在该 DSH 会话里打字。
+    // 会话流：中列 + 右列，没有侧栏轨（见下方渲染分支）。输入卡保留，可直接在该 DSH
+    // 会话里打字。
     stream: 'stream',
   }
   const surface = ROLE_SURFACES[role ?? ''] ?? 'standalone'
@@ -219,7 +220,8 @@ export function AppFrame({
 
   // 「本面有没有侧栏轨」（columns.ts 第四参）与「侧栏是不是收起」（sidebar === 0 → 56px 图标轨）
   // 是两件事，别混用：workspace / settings 本来就没有自己的侧栏轨；navigation（FP）整页就是侧栏；
-  // stream 只画中列；只有 standalone（default 面）有轨且可收起。收起状态按上游语义算——
+  // stream 没有侧栏轨、但保留右列（取出到黑板 / 拆窗的会话卡要能开右栏）；只有 standalone
+  // （default 面）有轨且可收起。收起状态按上游语义算——
   // 窄幅看 narrowExpanded（toggle 只翻它），宽幅看 sidebar === 0（toggle 在 0 与默认宽之间切）。
   // 上游的 drawer（窄幅抽屉）与 centeredSidebar（折叠屏居中）也只对有轨的 standalone 面成立。
   const sidebarPresent = surface === 'standalone'
@@ -341,6 +343,9 @@ export function AppFrame({
     <MainPanel usePanelInfo={usePanelInfo} renderSlot={renderSlot} />
   ), [usePanelInfo, renderSlot])
   const overlays = useMemo(() => renderSlot('shell.overlay', {}), [renderSlot])
+  // 右列在哪些面挂：workspace / standalone 是整幅 DSH UI，stream 是取出的会话卡（去掉侧栏、
+  // 保留右列）。navigation（FP）与 settings 没有中列，右列也就没有对象。
+  const rightbarMounted = surface === 'workspace' || surface === 'standalone' || surface === 'stream'
   // The leading seat serves drawers and fully hidden macOS sidebars.
   // Windows native captions keep their controls in the caption row instead.
   // AppFrame.module.css reserves clearance for the seat's rendered controls.
@@ -354,9 +359,12 @@ export function AppFrame({
       style={{
         ...(windowsTitlebar
           ? { '--dsh-windows-sidebar-width': `${cols.sidebar}px` } : {}),
-        gridTemplateColumns: surface === 'navigation' || surface === 'stream'
+        // stream 只有两条轨（中列 + 右列）：没有侧栏轨，中列直接落到第 1 列。
+        gridTemplateColumns: surface === 'navigation'
           ? 'minmax(0, 1fr)'
-          : `${cols.sidebar}px minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`,
+          : surface === 'stream'
+            ? `minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`
+            : `${cols.sidebar}px minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`,
       }}
       data-sidebar-collapsed={sidebarCollapsed || undefined}
       data-sidebar-drawer={drawer || undefined}
@@ -392,8 +400,15 @@ export function AppFrame({
           </RightbarColumn>
         </>
       )}
-      {/* 会话流：中列独占整幅，没有侧栏、没有右列、没有拖拽把手。 */}
-      {surface === 'stream' && <CenterColumn inert={false}>{main}</CenterColumn>}
+      {/* 会话流：中列 + 右列，没有侧栏轨（会话列表归 DSH 自己的侧栏，这一面不带）。 */}
+      {surface === 'stream' && (
+        <>
+          <CenterColumn inert={false}>{main}</CenterColumn>
+          <RightbarColumn inert={false}>
+            {renderSlot('rightbar', { width: normal.rightbar, viewportWidth: viewport, canShow: normal.rightbar > 0 })}
+          </RightbarColumn>
+        </>
+      )}
       {surface === 'workspace' && (
         <div className={css.settingsShell}>
           {sidebar}
@@ -424,7 +439,7 @@ export function AppFrame({
       )}
       {/* The collapsed rail is fixed-width: no resize handle while closed. */}
       {sidebarPresent && !drawer && !centeredSidebar && !sidebarCollapsed && <DragHandle side="sidebar" left={cols.sidebar} onStart={onSidebarStart} onDrag={onSidebarDrag} onEnd={onDragEnd} />}
-      {(surface === 'workspace' || surface === 'standalone') && layoutInfo.rightbarShown && !layoutInfo.rightbarFullscreen && normal.rightbar > 0 && (
+      {rightbarMounted && layoutInfo.rightbarShown && !layoutInfo.rightbarFullscreen && normal.rightbar > 0 && (
         <DragHandle side="rightbar" left={viewport - normal.rightbar} onStart={onRightbarStart} onDrag={onRightbarDrag} onEnd={onDragEnd} />
       )}
     </div>

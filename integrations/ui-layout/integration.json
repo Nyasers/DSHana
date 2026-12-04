@@ -5,12 +5,12 @@
     {
       "path": "src/client/AppFrame.tsx",
       "upstreamSha256": "793b8b4ab8f5c8c9ac7c210922828800abddd525b244600099a81044c40c8611",
-      "deltaSha256": "9b13cf616a3001b5e734890cc03d3396517433116beba7d96f9e77a05f772525"
+      "deltaSha256": "4684f6e360b3f0cb47f9eeec2968d22bb470ed670659470b994351613288924f"
     },
     {
       "path": "src/client/AppFrame.module.css",
       "upstreamSha256": "5f5bd368b87b300c93a092ed4e152b5c77fa456ff19298a8cf2c11f20b443f1e",
-      "deltaSha256": "bf9124ed516f76c1b12bb913f04243c4ebe890773394c86f0510c4b53dceb6f4"
+      "deltaSha256": "6b1615ea4ceee8f2dc5a38c214f93545c5cc2a183e0a964bcc76410da9d5711e"
     }
   ]
 }
