@@ -754,6 +754,9 @@ export function submitDshTask({ action, input, callToken, log }: DshSubmitInput)
           rpcId,
           timeoutSec,
           approvalTimeoutMs,
+          // 绑定成立后排队坐标就过期了：显式写 null（而不是省掉）——合并语义下省掉会把
+          // 旧值留下，写成 null 则两种合并语义都得到“没有这一格”。
+          ...(pre ? { queuedFor: null } : {}),
         }),
       });
       if (!back || !back.taskId) {

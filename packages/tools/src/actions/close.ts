@@ -11,6 +11,7 @@
 // 堵住宿主通道）；确认或升级的证据随后台任务通知（投递回本会话）与 App 日志落定。
 import { requestCancel } from "@dshana/session/cancel-chain.ts";
 import { createTaskBindingIndex, isTerminalTaskStatus } from "@dshana/shared/task-binding.ts";
+import { isSessionTurnBusy } from "@dshana/session/session-serialize.ts";
 import { resolveTarget } from "../shared/target.ts";
 import { taskId, sessionId } from "../shared/fields.ts";
 import type { ToolCtx } from "@dshana/shared/host.ts";
@@ -61,8 +62,7 @@ export async function run(input: ToolInputBase, ctx: ToolCtx): Promise<ToolResul
   }
 
   const out = await requestCancel({ sessionId, reason: "user", log: ctx && ctx.log });
-  const sid = String(out.sessionId || sessionId);
-  let text;
+  const sid = String(out.sessionId || sessionId);  let text;
   let status = "cancelling";
   if (out.status === "no-active-work") {
     status = "idle";
@@ -79,6 +79,11 @@ export async function run(input: ToolInputBase, ctx: ToolCtx): Promise<ToolResul
   } else {
     text = "已请求取消（session " + sid.slice(0, 12) +
       "…）：不等确认（窗口在后台走），终态随后台任务通知落定；若 DSH 超窗未停，宿主任务会被升级标记 canceled（App 日志有「升级宿主 cancel」）";
+  }
+  // 凭证路径歧义提示：这条会话还有提交在飞时，“close(sessionId)” 命中正在跑的那一轮，
+  // 而排队中的 reply 只能用它的 taskId 撒（那条路径只写标记、不碰 DSH）。
+  if (target.explicit && isSessionTurnBusy(sessionId)) {
+    text += "（提示：这是按会话凭证发的，目标是该会话正在跑的那一轮；若想撒掉的是排队中的 reply，请用它的 taskId 调 close。）";
   }
   return {
     content: [{ type: "text", text }],
