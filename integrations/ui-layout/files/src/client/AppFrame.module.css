@@ -80,17 +80,16 @@
   overflow: hidden;
 }
 
-/* 会话流面：中列吃下整幅（单轨道网格里它落到第 1 列）。输入卡保留：这一面也能打字，
-   发出去的是这个 DSH 会话自己的一轮（不是 dshana 工具链的一次任务）。 */
+/* 会话流面：两条轨道（中列 + 右列），没有侧栏轨——中列落到第 1 列，右列落到第 2 列。
+   输入卡保留：这一面也能打字，发出去的是这个 DSH 会话自己的一轮（不是 dshana 工具链的一次任务）。 */
 .frame[data-dshana-surface="stream"] .centerCol {
   grid-column: 1;
   background: var(--dsw-alias-bg-base);
 }
 
-/* header 角落那一格是右栏的「展开」钮（只在右栏隐藏时渲染，glyph 是左侧栏折叠图标的镜像）。
-   这一面不渲染右栏槽位，按下去没有可展开的栏：面板状态翻了，钮自己消失，看着像按坏了。 */
-.frame[data-dshana-surface="stream"] [data-conversation-header-corner] {
-  display: none;
+/* 右列在这一面是第 2 列（三列面里它是第 3 列，那之前还有侧栏轨）。 */
+.frame[data-dshana-surface="stream"] .rightbarCol {
+  grid-column: 2;
 }
 
 .mainPanel {
