@@ -50,11 +50,11 @@ interface InlinedComponent {
 
 /**
  * 只列**内联**的组件。判定依据是 src/ 里的实际 import 链：
- *   · plugin-sdk：app.ts / settings.tsx 直接 import，经 rspack 内联进 ui/*
+ *   · plugin-sdk：app.ts / settings.tsx 直接 import，随页面 bundle 一起打进 ui/*
  *   · plugin-components：settings.tsx 直接 import（连 settings.css）
  *   · app-sdk：runtime/main.ts import connectAppRuntime，内联进 bin/dsh.mjs
  *   · plugin-protocol：plugin-sdk 的 dependency，随它一起被打进产物
- *   · zod：tools 域 import（工具参数 schema 与校验），rspack 按裸说明符打进 bin/app.mjs
+ *   · zod：tools 域 import（工具参数 schema 与校验），按裸说明符打进 bin/app.mjs
  *     （构建配置只把 node 内置件留成外部，没有 externals 名单）；它同时是 DSH 树的传递依赖，
  *     因此 node_modules/ 下另有一份原包（那一份靠保留 LICENSE 合规，见下节）
  * 顺序按依赖方向（底 → 上），与产物里的层次一致。
@@ -70,26 +70,26 @@ const COMPONENTS: InlinedComponent[] = [
     name: "@hana/plugin-sdk",
     purpose:
       "Browser-side App shell surface: `hana.api.fetch` and `hana.api.url` (App-surface session credential injection and runtime proxy path tickets), plus the surface / theme / clipboard / storage faces.",
-    form: `devDependency (\`file:${SDK_DIR}/hana-plugin-sdk-0.0.0.tgz\`), inlined at build time by rspack into \`ui/app.js\` and \`ui/settings.js\`; no vendored copy is shipped separately.`,
+    form: `devDependency (\`file:${SDK_DIR}/hana-plugin-sdk-0.0.0.tgz\`), inlined at build time into \`ui/app.js\` and \`ui/settings.js\`; no vendored copy is shipped separately.`,
   },
   {
     name: "@hana/plugin-components",
     purpose:
       "Host settings components (`@hana/plugin-components/settings` and its `settings.css`), so the settings surface matches the host.",
-    form: `devDependency (\`file:${SDK_DIR}/hana-plugin-components-0.0.0.tgz\`), inlined by rspack into \`ui/settings.js\`.`,
+    form: `devDependency (\`file:${SDK_DIR}/hana-plugin-components-0.0.0.tgz\`), inlined into \`ui/settings.js\`.`,
   },
   {
     name: "@hana/app-sdk",
     purpose:
       "The `connectAppRuntime()` client runtime for the managed runtime's private IPC (tasks / models / network.fetch / close).",
-    form: `devDependency (\`file:${SDK_DIR}/hana-app-sdk.tgz\`), statically inlined by rspack into \`bin/dsh.mjs\`.`,
+    form: `devDependency (\`file:${SDK_DIR}/hana-app-sdk.tgz\`), statically inlined into \`bin/dsh.mjs\`.`,
     copyright: "Copyright (c) 2026 Hana App SDK authors (SPDX headers in the source files)",
   },
   {
     name: "zod",
     purpose:
       "Runtime schemas for the tool argument surface: one definition generates the model-facing JSON Schema and validates incoming arguments before dispatch.",
-    form: "devDependency (`zod`), statically inlined by rspack into `bin/app.mjs` for the tool argument surface. A separate copy also ships under `node_modules/` as part of the DSH dependency tree, carrying its own LICENSE.",
+    form: "devDependency (`zod`), statically inlined into `bin/app.mjs` for the tool argument surface. A separate copy also ships under `node_modules/` as part of the DSH dependency tree, carrying its own LICENSE.",
     license: "MIT",
     versionFrom: "installed",
     copyright: "Copyright (c) 2025 Colin McDonnell",
@@ -98,7 +98,7 @@ const COMPONENTS: InlinedComponent[] = [
     name: "fzstd",
     purpose:
       "Zstandard decoder for compressed mux frames: the relay packs oversized frames before they cross the host's 1 MiB WebSocket limit, and the in-page shim unpacks them.",
-    form: "dependency (`fzstd`), statically inlined by rspack into `ui/app.js` and `ui/stream.js`. The build keeps only Node built-ins external, so a bare specifier lands in the bundle.",
+    form: "dependency (`fzstd`), statically inlined into `ui/app.js` and `ui/stream.js`. The build keeps only Node built-ins external, so a bare specifier lands in the bundle.",
     license: "MIT",
     versionFrom: "installed",
     resolveFrom: "packages/ui",
