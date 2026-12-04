@@ -4,28 +4,12 @@
 // scripts/release/pack/minify.mts — cordis 子插件静态件的语法级压缩，覆盖写回。
 //
 // cordis 插件（.cache/cordis/*/index.js，由 build 从 packages/ 下的子插件包组装）被 dsh 运行时 import()
-// 加载、client.js 被浏览器 ModuleLoader 按 window.__ModuleLoader__.load 注册；均只做语法级压缩。
-import { createRequire } from "node:module";
+// 加载、client.js 被浏览器 ModuleLoader 按 window.__ModuleLoader__.load 注册；均只做语法级压缩（oxc-minify）。
 import fs from "fs-extra";
 import { join } from "node:path";
 
+import { minifyJs } from "../../build/minify-assets.mts";
 import { errText } from "../../shared/err-text.mts";
-
-const require = createRequire(import.meta.url);
-
-/** 取工具包：RSPACK_ENV 指到构建环境时优先在那边解析，否则回退本仓 node_modules。 */
-function resolveTool(pkgName) {
-  const envDir = process.env.RSPACK_ENV;
-  if (envDir) {
-    const envRequire = createRequire(join(envDir, "node_modules", "noop.js"));
-    try {
-      return envRequire(pkgName);
-    } catch {
-      console.log(`[pack] RSPACK_ENV 下未找到 ${pkgName}，回退本地 node_modules`);
-    }
-  }
-  return require(pkgName);
-}
 
 function collectStaticFiles(dir, recursive = true, ext = ".js") {
   const files: string[] = [];
@@ -42,33 +26,19 @@ function collectStaticFiles(dir, recursive = true, ext = ".js") {
   return files;
 }
 
-// module 启发式（JS 专用）：顶层 import/export 语句 → module: true（ESM）
-function isEsm(code) {
-  const noComments = code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-  return /\b(?:import|export)\s/.test(noComments);
-}
-
-/** 压缩 cordis 子插件产物下的静态 JS（terser 纯语法级），原地覆盖。 */
+/** 压缩 cordis 子插件产物下的静态 JS（oxc-minify 纯语法级），原地覆盖。 */
 export async function minifyCordisStatics(cordisDir) {
-  const terser = resolveTool("terser");
-  const minify = terser.minify ?? terser.default?.minify;
-  if (typeof minify !== "function") throw new Error("terser 加载失败：未找到 minify");
   const staticJs = [...collectStaticFiles(cordisDir)];
   console.log(`[pack] minify static js (${staticJs.length} files)...`);
   for (const file of staticJs) {
     const code = fs.readFileSync(file, "utf8");
     const before = Buffer.byteLength(code, "utf8");
-    let result;
+    let out;
     try {
-      result = await minify(code, {
-        compress: true,
-        mangle: true,
-        module: isEsm(code),
-        format: { comments: false },
-      });
-    } catch (err) { throw new Error(`terser 压缩失败（${file}）：${errText(err)}`); }
-    if (!result?.code) throw new Error(`terser 压缩失败（${file}）：无输出`);
-    fs.writeFileSync(file, result.code, "utf8");
-    console.log(`[pack]   ${file}: ${before} -> ${Buffer.byteLength(result.code, "utf8")} bytes`);
+      out = minifyJs(code, file);
+    } catch (err) { throw new Error(`oxc-minify 压缩失败（${file}）：${errText(err)}`); }
+    if (!out) throw new Error(`oxc-minify 压缩失败（${file}）：无输出`);
+    fs.writeFileSync(file, out, "utf8");
+    console.log(`[pack]   ${file}: ${before} -> ${Buffer.byteLength(out, "utf8")} bytes`);
   }
 }

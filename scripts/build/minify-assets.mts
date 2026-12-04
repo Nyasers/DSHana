@@ -1,37 +1,36 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Nyasers
 //
-// scripts/build/minify-assets.mts — 资源压缩共享逻辑（单一事实源）
+// scripts/build/minify-assets.mts — 资源压缩共享逻辑（单一事实源，全 RS 工具链）
 // 两个消费方，压缩参数只维护一份：
 //   packages/app/src/cordis/service-config.mts 的 assetSourcePlugin（assets/ 资源内联前压缩）
-//   build/common.mts 的 extraMinify（交付面二次压缩：JS 与静态壳页 HTML）
-import { minify } from "terser";
-import CleanCSS from "clean-css";
-import { minify as minifyHtmlSource } from "html-minifier-terser";
+//   build/common.mts 的 extraMinify（交付面二次压缩：JS / CSS / HTML / JSON）
+// 三个压缩器都走 Rust：oxc-minify 压 JS、lightningcss 压 CSS、@swc/html 压文档。
+import { minifySync as oxcMinify } from "oxc-minify";
+import { transform as transformCss } from "lightningcss";
+import { minify as swcHtml } from "@swc/html";
 import { parse } from "parse5";
 
-/** JS 压缩：terser，module 语义（保留 ESM 语法，普通脚本同样适用） */
-export async function minifyJs(content) {
-  const r = await minify(content, { module: true });
+/**
+ * JS 压缩：oxc-minify（module 语义）。
+ * filename 只用于错误定位，可省；出错即抛，不返回半成品。
+ */
+export function minifyJs(content, filename = "anonymous.js") {
+  const r = oxcMinify(filename, content);
+  if (r.errors && r.errors.length) {
+    throw new Error("oxc-minify: " + r.errors.map((e) => e.message || String(e)).join("; "));
+  }
   return r.code;
 }
 
-/** CSS 压缩：clean-css level 2，出错即抛（fail-closed）。
- * level 2 默认已开合并/去重/重构；另显式打开三项非默认的深度去重。
- * 不用 removeUnusedAtRules：它在含未知 at-rule 的样式上会自己抛回（clean-css 5.3 的 bug）。 */
-export function minifyCss(content) {
-  const r = new CleanCSS({
-    level: {
-      1: {},
-      2: {
-        mergeSemantically: true,
-        removeDuplicateMediaBlocks: true,
-        removeDuplicateFontRules: true,
-      },
-    },
-  }).minify(content);
-  if (r.errors.length) throw new Error(`clean-css: ${r.errors.join("; ")}`);
-  return r.styles;
+/**
+ * CSS 压缩：lightningcss（minify）。不传 targets —— 这一层是交付面的兜底压缩，
+ * 按目标浏览器裁剪前缀的权力属于 ui 域自己的构建（packages/ui/src/build.ts 有明确 targets）。
+ * 出错即抛（fail-closed）。
+ */
+export function minifyCss(content, filename = "anonymous.css") {
+  const r = transformCss({ filename, code: Buffer.from(content, "utf8"), minify: true });
+  return Buffer.from(r.code).toString("utf8");
 }
 
 /** JSON 压缩：解析后重排版（去缩进换行）。交付面的 .json（manifest / 包清单）是机器读的契约，格式无意义。 */
@@ -57,29 +56,32 @@ function tagsOf(html) {
 }
 
 /**
- * HTML 压缩：去注释、收空白、压缩行内 <style>/<script>。
+ * HTML 压缩：@swc/html。去注释、收空白、压行内 <style>/<script>（内联 CSS 交给 lightningcss，
+ * 内联 JS 交给它自带的 swc minifier——两者都在 Rust 侧）。
  *
- * 行内块不能交给别人：静态壳页里的 <style>/<script> 是手写文本，不经任何打包器，
- * 本器内嵌的 clean-css / terser 就在这里把它们压了（minifyCSS / minifyJS），
- * 否则它们会原样落进产物。空白整体收掉（不留标签间的多余空格）；属性引号、标签顺序都不动。
- * 压缩前后标签名序列必须一致，变了就是动了结构，当场失败（壳页里跑的是 DSH 的 UI，
- * 少一个标签就是另一个页面）。
+ * 不省略标签（tagOmission: false）：壳页里跑的是 DSH 的 UI，少一个标签就是另一个页面。
+ * 同理，压缩前后标签名序列必须一致，变了当场失败。
  */
-export async function minifyHtml(content) {
-  const out = await minifyHtmlSource(content, {
+export async function minifyHtml(content, filename = "anonymous.html") {
+  const r = await swcHtml(Buffer.from(content, "utf8"), {
+    filename,
+    collapseWhitespaces: "all",
     removeComments: true,
-    collapseWhitespace: true,
-    minifyCSS: { level: 2 },
-    minifyJS: true,
-    // 属性引号能省则省、doctype 用短形（html-minifier 只在安全时才去引号）。
-    // 结构守护靠 parse5 看标签名，与属性引号/顺序无关。
-    removeAttributeQuotes: true,
-    useShortDoctype: true,
+    removeEmptyAttributes: false,
+    removeRedundantAttributes: "none",
+    forceSetHtml5Doctype: true,
+    // 属性引号能省则省（对应 html-minifier 的 removeAttributeQuotes）
+    quotes: false,
+    minifyCss: { lib: "lightningcss" },
+    minifyJs: true,
     sortAttributes: false,
-    sortClassName: false,
+    tagOmission: false,
   });
+  if (r.errors && r.errors.length) {
+    throw new Error("@swc/html: " + r.errors.map((e) => e.message || String(e)).join("; "));
+  }
   const before = tagsOf(content);
-  const after = tagsOf(out);
-  if (before !== after) throw new Error("html-minifier 改了标签结构（压缩前后标签序列不一致），拒绝写出");
-  return out;
+  const after = tagsOf(r.code);
+  if (before !== after) throw new Error("@swc/html 改了标签结构（压缩前后标签序列不一致），拒绝写出");
+  return r.code;
 }
