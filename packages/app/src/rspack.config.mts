@@ -65,11 +65,14 @@ export default {
       },
     ],
   },
-  // 入口导出无外部消费者时会被导出级 tree-shaking 摇成空壳（插件本体要全部保留）。
+  // 入口导出无外部消费者时会被导出级 tree-shaking 摇成空壳——但实测不是这样：
+  // output.library.type=module 的具名导出保住了 apply 与 default，模块级比对也一致
+  // （打开前后打进同一个源文件集）。打开后 app 域产物 612.7 KB → 280.3 KB。
+  // 代价：chunk 内部的 DCE 会删掉防御性 throw 的文案（如注入检查），出错时退化成静默失败。
   // splitChunks 全量切：主体自己按需分包，chunk 落 bin/（壳侧不重复一份）。
   optimization: {
     minimize: true,
-    usedExports: false,
+    usedExports: true,
     sideEffects: false,
     splitChunks: { chunks: "all" },
   },
