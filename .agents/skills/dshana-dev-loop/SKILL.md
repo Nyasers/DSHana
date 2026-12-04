@@ -20,6 +20,33 @@ Everything here runs from the repository root.
 
 The verification chain that matters, in order: `check:type` → `node --test tests/` → `derive:check` → `package:<target>` → `install:local` → `smoke:packed`. Passing in the repo tree does not mean passing in the installed tree — the 0.1.6 profile-boot was the one that only failed in the installed tree (hashed artifacts were compressed and every export name was gone). Run `smoke:packed` after upgrading DSH or reinstalling a package.
 
+## Build chain: which bundler compiles what
+
+Four bundlers are in play. Before editing a build config, check which column you are in: the
+config keys are not interchangeable (rspack speaks `usedExports` / `sideEffects` / `splitChunks`,
+rolldown speaks `treeshake` / `preserveEntrySignatures` / chunk naming).
+
+| What | Bundler | Config |
+|---|---|---|
+| App body (`bin/app.mjs`, `bin/dsh.mjs`, `bin/port-probe.mjs`) | rolldown | `packages/app/src/rolldown.config.mts` |
+| cordis service half (`packages/dsh/*/index.js`) | rolldown | `packages/app/src/cordis/service-config.mts` |
+| cordis client half (`client.js`) | tsdown | `packages/app/src/cordis/client-config.mts` |
+| Card UI (`ui/*.js`, `ui/*.css`) | rolldown + lightningcss | `packages/ui/src/rolldown.config.mts` |
+| integrations overlay, client half | tsdown | `scripts/integrations/build.mts` |
+| integrations overlay, server half | **rspack** | `packages/app/src/cordis/server-config.mts` |
+| Upstream `@deepseek-ai/*` | tsdown (shipped prebuilt) | not ours |
+
+**The one rspack holdout has a hard reason and is not a leftover.** The integrations server half
+re-bundles upstream api packages whose source carries **standard (Stage 3) decorators**
+(`@Remote('list')` on class methods, read as `(value, context)`). oxc lowers legacy decorators only;
+the standard form is still unimplemented (`oxc-project/oxc#9170`). Switching that config to rolldown
+emits `@Remote(...)` verbatim and Node fails on import with `Invalid or unexpected token`. Until oxc
+lands it, `@rspack/core` stays in devDependencies.
+
+App-domain chunks: only entry names are fixed (`bin/[name].mjs`); shared chunks carry a hash
+(`bin/[name]-[hash].mjs`). The host caches by entry path, and chunks are referenced by import
+statement, so a hash in a chunk name costs nothing — do not add one to entry names.
+
 ## Generated files
 
 Some files are generated; edit the source, not the output.
