@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Nyasers
 //
 // packages/app/src/build.ts — 主 bundle（app 域）构建入口（App 交付形态）
-// 布局：领域专用脚本随各自源码——rspack.config.mts（本目录，配置源）与本入口放 packages/app/src/，
+// 布局：领域专用脚本随各自源码——rolldown.config.mts（本目录，配置源）与本入口放 packages/app/src/，
 // 共享工具（collect/walk/terser/assert + minify/template loader）在 scripts/build/。
 // 产物（dist = App 安装目录形态；宿主读该根 manifest.json + entry）：根下只放宿主读的契约件与
 // 目录（manifest.json / icon.webp / skills / ui / node_modules / 声明文本），代码全在 bin/。
@@ -23,13 +23,13 @@
 // 路由：v2 走 ctx.routes.register（单个 route app），不生成 dist/routes/ 目录——宿主只认注册
 // 的 route app，不扫 dist。
 // 用法：node packages/app/src/build.ts [RSPACK_ENV=<构建环境目录>]
-// 注意：本文件是构建入口，不在 bundle 里（入口在 rspack.config.mts 指定）；collectSource 会把
+// 注意：本文件是构建入口，不在 bundle 里（入口在 rolldown.config.mts 指定）；collectSource 会把
 // app 与 host 两域的 .ts 一并收作 URL 回写与静态 URL 断言的扫描面。
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
 import fs from "fs-extra";
-import config from "./rspack.config.mts"; // 同目录（app 域配置随源码）
+import config from "./rolldown.config.mts"; // 同目录（app 域配置随源码）
 import {
   collectSource,
   makeUrlRewriter,
@@ -42,26 +42,21 @@ import { contractAssetSource, faceAssetSource, manifestPath } from "../../../scr
 
 const SRC_ROOT = dirname(fileURLToPath(import.meta.url)); // packages/app/src/
 
-// rspack 解析：RSPACK_ENV 指向构建环境（推荐），否则本地 node_modules
-function resolveRspackEntry(coreDir) {
-  const pkg = JSON.parse(fs.readFileSync(join(coreDir, "package.json"), "utf8"));
+// rolldown 解析：RSPACK_ENV 指向构建环境（推荐），否则本地 node_modules
+function resolvePkgEntry(pkgDir) {
+  const pkg = JSON.parse(fs.readFileSync(join(pkgDir, "package.json"), "utf8"));
   const dot = pkg.exports?.["."];
   let entry: string | null = null;
   if (typeof dot === "string") entry = dot;
   else if (dot && typeof dot === "object") entry = dot.default ?? dot.import ?? dot.require;
   if (!entry) entry = pkg.main ?? "dist/index.js";
-  return join(coreDir, entry as string);
+  return join(pkgDir, entry as string);
 }
-let rspackPkg;
 const envDir = process.env.RSPACK_ENV;
-if (envDir) {
-  rspackPkg = await import(
-    pathToFileURL(resolveRspackEntry(join(envDir, "node_modules", "@rspack", "core"))).href,
-  );
-} else {
-  rspackPkg = await import("@rspack/core");
-}
-const rspack = rspackPkg.rspack ?? rspackPkg.default?.rspack;
+const rolldownMod = envDir
+  ? await import(pathToFileURL(resolvePkgEntry(join(envDir, "node_modules", "rolldown"))).href)
+  : await import("rolldown");
+const rolldown = rolldownMod.rolldown ?? rolldownMod.default?.rolldown;
 
 // 源码收集（供 URL 回写）：app 主体与 host runtime 同一次构建，两域的 .ts 都要收
 // （runtime 入口用 import.meta.url 定位安装根，静态化的 file:// 字面量必须回写）。
@@ -75,29 +70,33 @@ const rewriter = makeUrlRewriter(
   ]),
 );
 
-// 单 compiler 编译封装（rspack 一次 run/close；stats 报错即 reject）
+// 单 bundle 编译封装（rolldown 一次 build/close；bundle 必须 close，Rust 侧状态不靠 GC 回收）
 async function compile(cfg, label) {
-  const compiler = rspack(cfg);
-  await new Promise<void>((resolvePromise, reject) => {
-    compiler.run((err, stats) => {
-      compiler.close(() => { });
-      if (err) return reject(err);
-      if (stats?.hasErrors()) return reject(new Error(label + "：" + stats.toString({ errors: true })));
-      console.log(stats?.toString({ colors: true, chunks: false, modules: false, assets: true }));
-      resolvePromise();
-    });
-  });
+  const { output, ...input } = cfg;
+  // clean 语义：只允许清交付目录本身，避免配置写错时误删仓库
+  if (!output.dir.startsWith(DIST_DIR) || output.dir !== DIST_DIR) {
+    throw new Error("output.dir 必须是交付目录（" + DIST_DIR + "），实际 " + output.dir);
+  }
+  fs.removeSync(output.dir);
+  const bundle = await rolldown(input);
+  try {
+    const res = await bundle.write(output);
+    for (const o of res.output) console.log("  " + o.fileName + (o.type === "chunk" ? "" : " (asset)"));
+    console.log(label + " done");
+  } finally {
+    await bundle.close();
+  }
 }
 
-// 主 bundle 编译（rspack output.clean 清空 dist 后写入 index.js）
+// 主 bundle 编译（rolldown 先清空 dist 再写入；入口产物 bin/app.mjs / bin/dsh.mjs / bin/port-probe.mjs）
 await compile(config, "build:app 主 bundle");
 
-// 受管 runtime 入口已随本次 rspack 构建落到交付目录 bin/（两入口一次构建，见 rspack.config.mts）
+// 受管 runtime 入口已随本次构建落到交付目录 bin/（三入口一次构建，见 rolldown.config.mts）
 const runtimeEntry = join(DIST_DIR, "bin", "dsh.mjs");
 if (!fs.pathExistsSync(runtimeEntry)) {
   throw new Error("受管 runtime 入口缺失（" + runtimeEntry + "）：拒绝出一份没有 runtime 的 App");
 }
-// 入口就是 rspack 出的主体（manifest.entry = bin/app.mjs）：不另写一层 re-export 壳。
+// 入口就是打包器出的主体（manifest.entry = bin/app.mjs）：不另写一层 re-export 壳。
 if (!fs.pathExistsSync(join(DIST_DIR, "bin", "app.mjs"))) {
   throw new Error("App 主体缺失（bin/app.mjs）：拒绝出交付目录");
 }

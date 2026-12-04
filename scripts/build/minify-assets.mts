@@ -3,8 +3,8 @@
 //
 // scripts/build/minify-assets.mts — 资源压缩共享逻辑（单一事实源）
 // 两个消费方，压缩参数只维护一份：
-//   build/minify-loader.mts（rspack asset/source 内联前压缩 src/assets 前端资源）
-//   build/common.mts 的 extraMinify（rspack 产物二次压缩：JS 与静态壳页 HTML）
+//   packages/app/src/cordis/service-config.mts 的 assetSourcePlugin（assets/ 资源内联前压缩）
+//   build/common.mts 的 extraMinify（交付面二次压缩：JS 与静态壳页 HTML）
 import { minify } from "terser";
 import CleanCSS from "clean-css";
 import { minify as minifyHtmlSource } from "html-minifier-terser";
