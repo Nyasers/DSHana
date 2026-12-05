@@ -2987,8 +2987,8 @@ packages:
     engines: {node: ^12.0.0 || ^14.0.0 || >=16.0.0}
 
   '@hana/app-sdk@file:vendor/hana-app-sdk/hana-app-sdk.tgz':
-    resolution: {integrity: sha512-mAfRMd0HHO9ePWaN8ws3upRsol23dI/CFzF555i4Hvm+rpCG3ODwS0RneVfS6ATss8N9bu5qzRs/vXnFGgN1pQ==, tarball: file:vendor/hana-app-sdk/hana-app-sdk.tgz}
-    version: 1.6.20-beta
+    resolution: {integrity: sha512-+U6M5b/eJGv+gtupePZ5SsSQJAxAQC5eCtxPQ+PEGjZqsrVYj4esoaW87yucnYcUADsygeFxi61mF8xzO58pSA==, tarball: file:vendor/hana-app-sdk/hana-app-sdk.tgz}
+    version: 1.6.22-beta
     peerDependencies:
       react: '>=19'
       react-dom: '>=19'
@@ -2999,7 +2999,7 @@ packages:
         optional: true
 
   '@hana/plugin-components@file:vendor/hana-app-sdk/hana-plugin-components-0.0.0.tgz':
-    resolution: {integrity: sha512-5f+hnk3iUBJmioBerDT7fgrpkWP8tUG8FNQVerOziMMUox6GkIQ8PQzQF2/ohSJR2oGA9bysCJ6zQ10+sx5ttw==, tarball: file:vendor/hana-app-sdk/hana-plugin-components-0.0.0.tgz}
+    resolution: {integrity: sha512-dFuvdUcaeLmtVRjyilDk8j1ebqOL5f5Lft+Cx5AiW0utj1Ds8xISK/eNXrZwTGoB8Dnt55b907BU4sGJgPGRhg==, tarball: file:vendor/hana-app-sdk/hana-plugin-components-0.0.0.tgz}
     version: 0.0.0
     peerDependencies:
       react: '>=19'
