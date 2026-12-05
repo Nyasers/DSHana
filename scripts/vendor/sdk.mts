@@ -4,7 +4,7 @@
 // scripts/vendor/sdk.mts — 把本机宿主的 App SDK 快照同步进 vendor/hana-app-sdk。
 //
 // 快照由 4 个 tgz 加 source-manifest.json 构成，是「宿主打包产出」在仓库内的一份副本：
-//   · 4 个 tgz 是 package.json / pnpm-workspace.yaml 里 `file:` 依赖的真身，构建期由 rspack 内联；
+//   · 4 个 tgz 是 package.json / pnpm-workspace.yaml 里 `file:` 依赖的真身，构建期由打包器内联；
 //   · source-manifest.json 的 packedVersion 是 THIRD_PARTY_NOTICES.md 的版本来源（derive:thirdparty）。
 // 宿主升级后这份副本会漂，人肉拷贝既容易漏文件，也说不清同步到了哪个宿主版本，故有此脚本。
 //

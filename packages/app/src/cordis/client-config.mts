@@ -380,7 +380,7 @@ function globalCssSource(id, fileId, css) {
  * 打一个包的 client 半（closure-factory 自注册 bundle）。
  * @param {object} opts - { id, pkgDir, outDir, externals, defines }：id = 包名（注册与
  *   注入 style 标记用）；pkgDir = 包源码目录（entry = pkgDir/client.js）；outDir = 产物目录
- *   目标（与 rspack 服务端半同目录共存，只写 client.js）；externals = loader 模块表
+ *   目标（与服务端半同目录共存，只写 client.js）；externals = loader 模块表
  *   require 解析清单（默认 react 系）；defines = 包级 tsdown define 常量（合并进环境
  *   默认 define）。
  */
@@ -403,7 +403,7 @@ export async function buildClientBundle({ id, pkgDir, outDir, externals = ["reac
     dts: false,
     clean: false,
     sourcemap: false,
-    minify: true, // 与 rspack 链 minimize 对齐：产物即时压缩（pack terser 二次压缩兜底）
+    minify: true, // 与服务端半的 minimize 对齐：产物即时压缩（pack terser 二次压缩兜底）
     define: { ...envDefines, ...defines }, // 包级 defines 覆盖环境默认（如 DSH_CLIENT_TITLE）
     // 待内联库的解析别名（specifier → 绝对文件路径）。为什么需要：pnpm 在 Windows 长路径
     // 下把实体放进带哈希的 .pnpm 目录，而根级链接指向一个不存在的名字（dangling）——

@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Nyasers
 //
-// packages/app/src/cordis/server-config.mts — 集成层的 server 半共享 preset（rspack + swc）
+// packages/app/src/cordis/server-config.mts — 集成层的 server 半共享 preset（rolldown + swc）
 //
 // 上游的 api 包发布的是**单个 ESM bundle**（lib/index.js：只 import node 内建与 dsh-* 兄弟包，
 // 未压缩），我们的 overlay 是那份包的 TS 源码。要既带上 delta、又不把兄弟包内联成重复副本，
 // 就得用同一姿势重打一遍：非相对导入保持外部，相对导入合并进同一个文件。
 //
-// 为什么是 rspack（而不是 client 半用的 tsdown）：上游源码带 **标准装饰器**（`@Remote('list')`
-// 挂在类方法上，实现在 dsh-typert-protocol 的 remoteDecorator，按 (value, context) 取值）。
-// rolldown/oxc 现在只降 legacy：标准装饰器会被原样放出去（`@(void 0)` 之类仍是语法错误，
-// node 一 import 就 Invalid or unexpected token）。swc 要 `legacyDecorator: false` +
+// 打包器是 rolldown（与 app 域、ui 域同一条链）；装饰器这一格交给 swc。上游源码带**标准装饰器**
+// （`@Remote('list')` 挂在类方法上，实现在 dsh-typert-protocol 的 remoteDecorator，按
+// (value, context) 取值）。oxc 只降 legacy：标准装饰器会被原样放出去（`@(void 0)` 之类仍是
+// 语法错误，node 一 import 就 Invalid or unexpected token）。swc 要 `legacyDecorator: false` +
 // `decoratorVersion: "2022-03"` 才按标准提案降级，语义与上游产物一致。
 //
-// 与上游产物对齐的三处：format esm（不是 closure-factory 的 cjs）、platform node、不压缩。
-// dts 不从源码生成：上游的 lib/types/** 与 lib/*.d.ts 原样沿用模板（覆盖层只加可选字段，
-// 方法签名没变，声明面不用重打）。
+// 与上游产物对齐的三处：format esm、platform node、不压缩。摇树关掉：不许丢掉「只为副作用
+// 存在」的模块（装饰器注册、prototype 写入）。dts 不从源码生成：上游的 lib/types/** 与
+// lib/*.d.ts 原样沿用模板（覆盖层只加可选字段，方法签名没变，声明面不用重打）。
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import fs from "node:fs";
 
-/** 判断 specifier 是否该保持外部：非相对、非绝对路径的一律外部（node 内建由 externalsPresets 管）。 */
+/** 判断 specifier 是否该保持外部：非相对、非绝对路径的一律外部（node 内建由 platform 管）。 */
 function isBare(spec) {
   const s = String(spec || "");
   if (!s) return false;
@@ -31,21 +31,55 @@ function isBare(spec) {
   return true;
 }
 
-/** 解析 rspack（RSPACK_ENV 或本地 node_modules；与 packages/app/src/cordis.ts 同一口径）。 */
-async function loadRspack() {
+/**
+ * 解析构建期依赖：优先 `RSPACK_ENV` 指向的构建环境目录，否则本地 node_modules。
+ *
+ * RSPACK_ENV 是通用构建环境目录（打包器与压缩工具都先在那边解析），名字沿用旧口径，
+ * 与打包器无关。目录形态与本地一致：`<env>/node_modules/<name>`。
+ * @param name - 包名
+ * @param pick - 从模块命名空间里取需要的导出
+ */
+async function loadBuildDependency(name, pick) {
   const envDir = process.env.RSPACK_ENV;
   if (envDir) {
-    const coreDir = join(envDir, "node_modules", "@rspack", "core");
-    const pkg = JSON.parse(fs.readFileSync(join(coreDir, "package.json"), "utf8"));
+    const dir = join(envDir, "node_modules", name);
+    const pkg = JSON.parse(fs.readFileSync(join(dir, "package.json"), "utf8"));
     const dot = pkg.exports?.["."];
-    let entry: string | null = null;
+    let entry = null;
     if (typeof dot === "string") entry = dot;
-    else if (dot && typeof dot === "object") entry = dot.default ?? dot.import ?? dot.require ?? null;
-    const mod = await import(pathToFileURL(join(coreDir, entry || pkg.main || "dist/index.js")).href);
-    return mod.rspack ?? mod.default?.rspack;
+    else if (dot && typeof dot === "object") entry = dot.import ?? dot.default ?? dot.require ?? null;
+    const mod = await import(pathToFileURL(join(dir, entry || pkg.main || "index.js")).href);
+    return pick(mod);
   }
-  const mod = await import("@rspack/core");
-  return mod.rspack ?? mod.default?.rspack;
+  const mod = await import(name);
+  return pick(mod);
+}
+
+/**
+ * 标准装饰器降级：只处理 TS/TSX 源码，其余文件原样交给 rolldown。
+ *
+ * 转译目标是 es2022：与上游产物一致，装饰器按 2022-03 提案展开成辅助函数，而不是依赖运行时
+ * 原生支持（node 至今不认标准装饰器语法）。
+ * @param swc - @swc/core 模块
+ */
+function standardDecoratorPlugin(swc) {
+  return {
+    name: "dshana:standard-decorators",
+    async transform(code, id) {
+      if (id.startsWith("\0") || !/\.[cm]?tsx?$/i.test(id)) return null;
+      const result = await swc.transform(code, {
+        filename: id,
+        jsc: {
+          parser: { syntax: "typescript", decorators: true, ...(/\.tsx$/i.test(id) ? { tsx: true } : {}) },
+          transform: { legacyDecorator: false, decoratorVersion: "2022-03" },
+          target: "es2022",
+        },
+        module: { type: "es6" },
+        sourceMaps: false,
+      });
+      return { code: result.code, map: null };
+    },
+  };
 }
 
 /**
@@ -94,7 +128,7 @@ export function assertNoSourcePathLeak(file, pkgDir, label = basename(file)) {
     const snippet = text.slice(Math.max(0, at - 60), at + probe.length + 60).replace(/\s+/g, " ").trim();
     throw new Error(
       `产物含构建机源码路径（${label}）：${probe}\n  现场：…${snippet}…\n` +
-        "  路径元数据（import.meta.url 等）应保留给运行时求值（见本文件 module.parser.javascript.importMeta）。",
+        "  路径元数据（import.meta.url 等）应保留给运行时求值（见本文件 standardDecoratorPlugin 上方说明）。",
     );
   }
 }
@@ -107,73 +141,24 @@ export function assertNoSourcePathLeak(file, pkgDir, label = basename(file)) {
  * @returns { id, out }：产物路径
  */
 export async function buildServerBundle({ id, pkgDir, outDir, entry = "src/index.ts", outFile = "index.js" }) {
-  const rspack = await loadRspack();
+  const rolldown = await loadBuildDependency("rolldown", (mod) => mod.rolldown ?? mod.default?.rolldown);
+  const swc = await loadBuildDependency("@swc/core", (mod) => (typeof mod.transform === "function" ? mod : mod.default));
   const out = join(outDir, outFile);
-  const compiler = rspack({
-    name: id + "/server",
-    mode: "production",
-    target: "node",
-    entry: join(pkgDir, entry),
-    output: {
-      path: outDir,
-      filename: outFile,
-      module: true,
-      library: { type: "module" },
-      clean: false, // 同目录还有模板拷来的 package.json / lib/types（clean 会误删）
-    },
-    experiments: { outputModule: true },
-    externalsPresets: { node: true },
-    externalsType: "module",
-    externals: [(ctx, cb) => (isBare(ctx.request) ? cb(null, ctx.request) : cb())],
-    module: {
-      parser: {
-        javascript: {
-          // import.meta 的元数据一律留给运行时求值。静态求值的代价在服务半是真金白银的故障：
-          //   · `import.meta.url` 按「模块自身的源码路径」求值 → 构建机路径被冻进产物，运行期从
-          //     那里解析依赖（本机恰好还有那棵暂存树时是 MODULE_NOT_FOUND，别的机器上锚点不存在）；
-          //   · 静态处理 `import.meta.resolve` → 包内子入口（如 …/runner）被换成模块 id，运行期解析落空。
-          // 上游发布产物三处元数据都保留运行时形态（import.meta.url / import.meta.resolve /
-          // new URL(…, import.meta.url)），这里对齐。
-          importMeta: false,
-          // `new URL(字面量, import.meta.url)` 不当作构建期资源引用：node 服务半没有资源图，上游这处
-          // 指的是包外的 tsconfig——构建期解析必然失败。见 module-parser 的 javascript.url。
-          url: false,
-        },
-      },
-      rules: [
-        {
-          test: /\.tsx?$/,
-          use: {
-            loader: "builtin:swc-loader",
-            options: {
-              jsc: {
-                parser: { syntax: "typescript", decorators: true },
-                transform: { legacyDecorator: false, decoratorVersion: "2022-03" },
-                target: "es2022",
-              },
-            },
-          },
-        },
-      ],
-    },
-    // minimize false：对齐上游产物（lib/index.js 未压缩）。
-    // usedExports/sideEffects false：不许摇树丢掉「只为副作用存在」的模块（装饰器注册、prototype 写入）。
-    optimization: { minimize: false, usedExports: false, sideEffects: false, concatenateModules: true },
-    node: false,
-    devtool: false,
-    stats: "errors-warnings",
+  const bundle = await rolldown({
+    input: join(pkgDir, entry),
+    platform: "node",
+    // 非相对、非绝对的 specifier 全部外部：兄弟包由安装树提供，内联会变成重复副本。
+    external: (spec) => isBare(spec),
+    // 摇树关掉：装饰器注册、prototype 写入都是「只为副作用存在」的模块。
+    treeshake: false,
+    plugins: [standardDecoratorPlugin(swc)],
+    logLevel: "warn",
   });
-  await new Promise<void>((resolve, reject) => {
-    compiler.run((err, stats) => {
-      if (err) return reject(err);
-      if (!stats || stats.hasErrors()) {
-        return reject(new Error("server 半编译失败（" + id + "）：\n" + String(stats ? stats.toString({ errors: true }) : err)));
-      }
-      const warnings = stats.toString({ warnings: true });
-      if (warnings && warnings.trim()) console.log("[integrations] " + id + " server 半告警：\n" + warnings);
-      resolve();
-    });
-  });
+  try {
+    await bundle.write({ file: out, format: "esm", sourcemap: false });
+  } finally {
+    await bundle.close();
+  }
   assertParseableModule(out, `${id} 的 server 半（${outFile}）`);
   assertNoSourcePathLeak(out, pkgDir, `${id} 的 server 半（${outFile}）`);
   return { id, out };

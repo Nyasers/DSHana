@@ -5,8 +5,8 @@
 //
 // 相对资源纪律：经 <script type="module" src="./app.js"> 相对引入，
 // 页面内不出现根路径绝对 URL。浏览器 SDK = 官方 @hana/plugin-sdk（devDependencies，
-// file:vendor/hana-app-sdk/hana-plugin-sdk-0.0.0.tgz），构建期由 rspack 静态打进本文件（见
-// packages/ui/src/rspack.config.mts）——浏览器 ESM 不解析裸包名（宿主不注入 importmap），所以依赖
+// file:vendor/hana-app-sdk/hana-plugin-sdk-0.0.0.tgz），构建期由 rolldown 静态打进本文件（见
+// packages/ui/src/rolldown.config.mts）——浏览器 ESM 不解析裸包名（宿主不注入 importmap），所以依赖
 // 由打包器 resolve、产物自包含，不在 dist/ui 另放 vendored 拷贝。
 //
 // 本文件只管 main / default / sidebar 三个面。**会话卡（stream 面）不在这里**：

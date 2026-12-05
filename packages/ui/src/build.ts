@@ -7,8 +7,8 @@
 // App 域的构建（packages/app/src/build.ts）把它拷进交付目录的 ui/，缺件即拒。
 // 用法：node packages/ui/src/build.ts
 //
-// 打包器是 rolldown（rollup 语义 + oxc），不是 app 域那条 rspack 链。样式不进 JS：.css 由
-// 下面的 lightningcss 插件压一遍后单独落盘，页面用同名 <link> 引用（与 rspack 时代的
+// 打包器是 rolldown（rollup 语义 + oxc），不是 app 域那条 node 入口链。样式不进 JS：.css 由
+// 下面的 lightningcss 插件压一遍后单独落盘，页面用同名 <link> 引用（与旧 webpack 链的
 // cssFilename 同一口径）。
 import { fileURLToPath } from "node:url";
 import { basename, dirname, join, relative } from "node:path";
@@ -39,7 +39,7 @@ const cssAssets = new Map<string, Buffer>();
 
 const cssPlugin = {
   name: "dshana-css",
-  /** .css 不进图：压好后单独落盘，JS 侧只留一个空模块（与 rspack 的 css 抽取同形态）。 */
+  /** .css 不进图：压好后单独落盘，JS 侧只留一个空模块（与样式抽文件的老形态一致）。 */
   load(id: string) {
     if (!id.endsWith(".css")) return null;
     const { code } = transformCss({
