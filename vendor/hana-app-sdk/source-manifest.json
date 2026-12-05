@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run pack:plugin-sdk",
-  "packedVersion": "1.6.20-beta",
+  "packedVersion": "1.6.22-beta",
   "packages": {
     "@hana/plugin-protocol": {
       "dir": "packages/plugin-protocol",
@@ -255,7 +255,7 @@
         "bundle/desktop/src/react/stores/context-slice.ts": "726be9c5def331efeb6614e038958ba9b5fef3d65228d9ec9c52890175515ffb",
         "bundle/desktop/src/react/stores/desk-binding.ts": "922e70d14bd828058a01b29913190c6681c499c154bef9b42591d45ced794350",
         "bundle/desktop/src/react/stores/desk-slice.ts": "4b757eaf9a63ee0ab5f612f9ac2dac16eabe1834f53a8a0a2d17abff25be3cba",
-        "bundle/desktop/src/react/stores/draft-device.ts": "63cedacc67816ed54672c5ce406bac92328ebffa65ca3503f5be57d0b3eeaa17",
+        "bundle/desktop/src/react/stores/draft-device.ts": "c8a552d18e9926eebfca9ee1ed7b24028f27c7c6dd5ca0faa69a2b3f58538943",
         "bundle/desktop/src/react/stores/extension-install-actions.ts": "b7badfa6d4eb2b1b664f9a4b5a2b74074950827162526799a6af76244d7fc2fe",
         "bundle/desktop/src/react/stores/family-summary-slice.ts": "73f618e08eaa1676055f4ed0c0478ea9a371202b551acb7e50de86e0c0d18762",
         "bundle/desktop/src/react/stores/feed-slice.ts": "73d38a8f10db1cbc700ce17459b57e8582df224208a785a3c777d23bc53d4fc2",
@@ -1390,7 +1390,7 @@
               },
               {
                 "path": "desktop/src/react/stores/draft-device.ts",
-                "bytes": 4585
+                "bytes": 4629
               },
               {
                 "path": "desktop/src/react/stores/extension-install-actions.ts",
@@ -3515,7 +3515,7 @@
         "tasks.ts": "e40fbf317fe3e1f037e3c152bc2fbafacb7afa0eb78fd9cc9bf2d4c1c1156cda",
         "windows.ts": "3a832f4947637eccd4ff326aaaee6435f10ee2818baa144f50ed0c2e4f8233bc",
         "workspace.ts": "44c01bbde7bb6fda9221c95a2ea44a3369bc6ca1f49da25ae827c1f4f3fff289",
-        "package.json": "e3de74e3893382f184d7a5993187b3fc1175eda844926d2e9d639b9cb373174a",
+        "package.json": "6c9a98c22231ff6263b24a25ecece6ad257db6add51e90f3285e6f875792280a",
         "bundle/desktop/src/react/ui/ActionFeedbackIcons.tsx": "769274566961aca613ee4d1e14b0a116cfcb1252e2d5c98ac304dac9b45c8866",
         "bundle/desktop/src/react/ui/AntButton.module.css": "68b63e9aaee03a8beb0b71257ecd907e1744e540389b28f787e97f2672434191",
         "bundle/desktop/src/react/ui/AntButton.tsx": "35da44968d7e62cc9f58e7777cd0294af1793665258ce36119cfbea87b5be3b1",
@@ -3704,7 +3704,7 @@
         "bundle/desktop/src/react/stores/context-slice.ts": "726be9c5def331efeb6614e038958ba9b5fef3d65228d9ec9c52890175515ffb",
         "bundle/desktop/src/react/stores/desk-binding.ts": "922e70d14bd828058a01b29913190c6681c499c154bef9b42591d45ced794350",
         "bundle/desktop/src/react/stores/desk-slice.ts": "4b757eaf9a63ee0ab5f612f9ac2dac16eabe1834f53a8a0a2d17abff25be3cba",
-        "bundle/desktop/src/react/stores/draft-device.ts": "63cedacc67816ed54672c5ce406bac92328ebffa65ca3503f5be57d0b3eeaa17",
+        "bundle/desktop/src/react/stores/draft-device.ts": "c8a552d18e9926eebfca9ee1ed7b24028f27c7c6dd5ca0faa69a2b3f58538943",
         "bundle/desktop/src/react/stores/extension-install-actions.ts": "b7badfa6d4eb2b1b664f9a4b5a2b74074950827162526799a6af76244d7fc2fe",
         "bundle/desktop/src/react/stores/family-summary-slice.ts": "73f618e08eaa1676055f4ed0c0478ea9a371202b551acb7e50de86e0c0d18762",
         "bundle/desktop/src/react/stores/feed-slice.ts": "73d38a8f10db1cbc700ce17459b57e8582df224208a785a3c777d23bc53d4fc2",
