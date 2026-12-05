@@ -10,7 +10,7 @@
 //     多入口共享的模块由打包器抽成 bin/ 下的 chunk，两边不各打一份；chunk 名带 hash，
 //     只有入口名固定（宿主按入口路径缓存，chunk 由 import 语句引用，名字无需稳定）。
 //   - 入口签名用 preserveEntrySignatures: "strict" 保：apply 与 default 真 emit 成 ESM export，
-//     宿主直接 import；其余模块照摇（不像 rspack 那样靠 output.library + usedExports 组合）。
+//     宿主直接 import；其余模块照摇（不靠 output.library + usedExports 组合）。
 //   - platform: "node" —— node 内建保持外部 import，产物零运行时依赖；不注入浏览器 polyfill。
 //   - .ts 由内置 oxc transform 剥类型到 es2022（与 tsconfig.app.json 对齐）；本域无 JSX。
 //   - App 图标在 packages/app/src/icon.webp（由 build.ts 原样 copy 到交付根，不进 bundle）。

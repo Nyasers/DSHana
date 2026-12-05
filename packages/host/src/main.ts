@@ -3,7 +3,7 @@
 //
 // packages/host/src/main.ts — dshana 受管 Node runtime 入口主体
 //
-// 打包产物：dist/bin/dsh.mjs（rspack ESM bundle，与 app 主体同一次构建、共享 chunk）。
+// 打包产物：dist/bin/dsh.mjs（rolldown ESM bundle，与 app 主体同一次构建、共享 chunk）。
 // 宿主以 ctx.runtime.start({ runtime: "node", entry: "bin/dsh.mjs", ... }) 拉起，本进程自持生命周期，
 // 不回宿主进程。
 //
@@ -38,8 +38,8 @@ import { checkCwd } from "./cwd-check.ts";
 import { info, warn, err } from "./log.ts";
 import { runtimeErrorState } from "@dshana/shared/runtime-error.ts";
 // @hana/app-sdk 为 devDependencies（file:vendor/hana-app-sdk/hana-app-sdk.tgz，版本随宿主
-// 0.946.2 App 契约）；connectAppRuntime 运行时实现经 rspack 构建时静态内联进本 bundle（只
-// 依赖 node:crypto，无运行时包解析——见 rspack.config.mts 打包纪律注释）。升级 = 换 vendor
+// 0.946.2 App 契约）；connectAppRuntime 运行时实现经构建时静态内联进本 bundle（只
+// 依赖 node:crypto，无运行时包解析——见 packages/app/src/rolldown.config.mts 的打包纪律注释）。升级 = 换 vendor
 // 里的 sdk tgz + pnpm install + 重建。
 import { connectAppRuntime } from "@hana/app-sdk";
 import { startTaskBridge } from "./task-bridge.ts"; // DSH 事件 → Hana task 回投

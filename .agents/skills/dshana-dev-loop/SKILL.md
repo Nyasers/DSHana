@@ -22,9 +22,9 @@ The verification chain that matters, in order: `check:type` → `node --test tes
 
 ## Build chain: which bundler compiles what
 
-Four bundlers are in play. Before editing a build config, check which column you are in: the
-config keys are not interchangeable (rspack speaks `usedExports` / `sideEffects` / `splitChunks`,
-rolldown speaks `treeshake` / `preserveEntrySignatures` / chunk naming).
+Three bundlers are in play. Before editing a build config, check which column you are in: the
+config keys are not interchangeable (tsdown wraps rolldown and speaks `deps.neverBundle`; rolldown
+speaks `treeshake` / `preserveEntrySignatures` / chunk naming).
 
 | What | Bundler | Config |
 |---|---|---|
@@ -33,15 +33,16 @@ rolldown speaks `treeshake` / `preserveEntrySignatures` / chunk naming).
 | cordis client half (`client.js`) | tsdown | `packages/app/src/cordis/client-config.mts` |
 | Card UI (`ui/*.js`, `ui/*.css`) | rolldown + lightningcss | `packages/ui/src/rolldown.config.mts` |
 | integrations overlay, client half | tsdown | `scripts/integrations/build.mts` |
-| integrations overlay, server half | **rspack** | `packages/app/src/cordis/server-config.mts` |
+| integrations overlay, server half | rolldown + swc | `packages/app/src/cordis/server-config.mts` |
 | Upstream `@deepseek-ai/*` | tsdown (shipped prebuilt) | not ours |
 
-**The one rspack holdout has a hard reason and is not a leftover.** The integrations server half
+**The integrations server half keeps swc for one cell only.** The integrations server half
 re-bundles upstream api packages whose source carries **standard (Stage 3) decorators**
 (`@Remote('list')` on class methods, read as `(value, context)`). oxc lowers legacy decorators only;
-the standard form is still unimplemented (`oxc-project/oxc#9170`). Switching that config to rolldown
-emits `@Remote(...)` verbatim and Node fails on import with `Invalid or unexpected token`. Until oxc
-lands it, `@rspack/core` stays in devDependencies.
+the standard form is still unimplemented (`oxc-project/oxc#9170`), and rolldown emits it verbatim,
+which makes Node fail at parse time with `Invalid or unexpected token`. So rolldown bundles and a
+swc transform plugin lowers the decorators (`legacyDecorator: false`, `decoratorVersion: "2022-03"`).
+`@swc/core` stays in devDependencies for that plugin; there is no second bundler to configure.
 
 App-domain chunks: only entry names are fixed (`bin/[name].mjs`); shared chunks carry a hash
 (`bin/[name]-[hash].mjs`). The host caches by entry path, and chunks are referenced by import

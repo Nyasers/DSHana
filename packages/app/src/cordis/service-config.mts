@@ -29,7 +29,7 @@ export function serviceEntry(pkgDir) {
 /**
  * assets/ 下的独立资源以字符串进 bundle（浏览器注入脚本/桥脚本）：
  *   *.js  → oxc-minify；*.css → lightningcss；其余（*.html 等）→ 原样放行。
- * 与 rspack 时代的 minify-loader + asset/source 等价，换成 load 钩子直接出 `export default`。
+ * 与旧 webpack 链的 minify-loader + asset/source 等价，换成 load 钩子直接出 `export default`。
  */
 function assetSourcePlugin(assetsDir) {
   return {

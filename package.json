@@ -77,7 +77,7 @@
     "@hana/plugin-components": "file:vendor/hana-app-sdk/hana-plugin-components-0.0.0.tgz",
     "@hana/plugin-protocol": "file:vendor/hana-app-sdk/hana-plugin-protocol-0.0.0.tgz",
     "@hana/plugin-sdk": "file:vendor/hana-app-sdk/hana-plugin-sdk-0.0.0.tgz",
-    "@rspack/core": "^2.3.6",
+    "@swc/core": "^1.16.22",
     "@swc/html": "^1.16.22",
     "@types/fs-extra": "^11.0.4",
     "@types/node": "^26.6.11",

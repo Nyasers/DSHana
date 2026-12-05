@@ -12,8 +12,8 @@
 // 依赖一律**外部化**：lib 里保留原生 import，树的解析代由本包 package.json 的 dependencies 声明，
 // 不内联也不打包——补丁里那些 name 行能不能解析，正是靠那份声明说了算。
 //
-// 用 tsdown（Rolldown 系）而不是 rspack：本包的源码直接来自上游，那两处 ESM 写法
-// （`new URL('../../../..', import.meta.url)`、`import.meta.resolve('open')`）在 rspack 下会被
+// 用 tsdown（Rolldown 系）：本包的源码直接来自上游，那两处 ESM 写法
+// （`new URL('../../../..', import.meta.url)`、`import.meta.resolve('open')`）在 webpack 语义的打包器下会被
 // 构建期接管（前者被当资源引用去解析、后者被判定为不支持的直接访问），而 tsdown 原样留给运行时。
 // 保留上游原文 = fork 的 delta 少两处。
 //
