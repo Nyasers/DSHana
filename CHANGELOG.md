@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.0-rc.2+dsh-0.2.3-alpha.3](https://github.com/Nyasers/DSHana/compare/v1.4.0-rc.1%2Bdsh-0.2.3-alpha.3...v1.4.0-rc.2%2Bdsh-0.2.3-alpha.3) (2026-12-05)
+
+### Features
+
+* **tools:** open 的 cwd 缺省取调用会话的工作区目录 ([8367339](https://github.com/Nyasers/DSHana/commit/83673391a2882ec3fdfffcb57b9e45769c836fb1))
+
+### Bug Fixes
+
+* **sdk:** 把锁文件 integrity 检查挪到 postsync 的 install 之后 ([fa38026](https://github.com/Nyasers/DSHana/commit/fa3802651a78398c033a575c7c3e3e26a1c8327a))
+
 ## [1.4.0-rc.1+dsh-0.2.3-alpha.3](https://github.com/Nyasers/DSHana/compare/v1.3.6%2Bdsh-0.2.2-rc.5...v1.4.0-rc.1%2Bdsh-0.2.3-alpha.3) (2026-12-04)
 
 ### Features
