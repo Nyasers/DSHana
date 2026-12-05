@@ -14,7 +14,7 @@
 //   - platform: "node" —— node 内建保持外部 import，产物零运行时依赖；不注入浏览器 polyfill。
 //   - .ts 由内置 oxc transform 剥类型到 es2022（与 tsconfig.app.json 对齐）；本域无 JSX。
 //   - App 图标在 packages/app/src/icon.webp（由 build.ts 原样 copy 到交付根，不进 bundle）。
-// rolldown 解析路径走 packages/app/src/build.ts 的 resolvePkgEntry（RSPACK_ENV 或本地 node_modules）
+// rolldown 解析路径走 packages/app/src/build.ts 的 resolvePkgEntry（DSHANA_BUILD_ENV 或本地 node_modules）
 import path from "node:path";
 
 import { ROOT, DIST_DIR } from "../../../scripts/shared/paths.mts";

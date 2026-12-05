@@ -32,15 +32,15 @@ function isBare(spec) {
 }
 
 /**
- * 解析构建期依赖：优先 `RSPACK_ENV` 指向的构建环境目录，否则本地 node_modules。
+ * 解析构建期依赖：优先 `DSHANA_BUILD_ENV` 指向的构建环境目录，否则本地 node_modules。
  *
- * RSPACK_ENV 是通用构建环境目录（打包器与压缩工具都先在那边解析），名字沿用旧口径，
- * 与打包器无关。目录形态与本地一致：`<env>/node_modules/<name>`。
+ * DSHANA_BUILD_ENV 指向通用构建环境目录（打包器与压缩工具都先在那边解析）。
+ * 目录形态与本地一致：`<env>/node_modules/<name>`。
  * @param name - 包名
  * @param pick - 从模块命名空间里取需要的导出
  */
 async function loadBuildDependency(name, pick) {
-  const envDir = process.env.RSPACK_ENV;
+  const envDir = process.env.DSHANA_BUILD_ENV;
   if (envDir) {
     const dir = join(envDir, "node_modules", name);
     const pkg = JSON.parse(fs.readFileSync(join(dir, "package.json"), "utf8"));

@@ -22,7 +22,7 @@
 //                         卡面图 face.webp 也随该整树落位）
 // 路由：v2 走 ctx.routes.register（单个 route app），不生成 dist/routes/ 目录——宿主只认注册
 // 的 route app，不扫 dist。
-// 用法：node packages/app/src/build.ts [RSPACK_ENV=<构建环境目录>]
+// 用法：node packages/app/src/build.ts [DSHANA_BUILD_ENV=<构建环境目录>]
 // 注意：本文件是构建入口，不在 bundle 里（入口在 rolldown.config.mts 指定）；collectSource 会把
 // app 与 host 两域的 .ts 一并收作 URL 回写与静态 URL 断言的扫描面。
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -42,7 +42,7 @@ import { contractAssetSource, faceAssetSource, manifestPath } from "../../../scr
 
 const SRC_ROOT = dirname(fileURLToPath(import.meta.url)); // packages/app/src/
 
-// rolldown 解析：RSPACK_ENV 指向构建环境（推荐），否则本地 node_modules
+// rolldown 解析：DSHANA_BUILD_ENV 指向构建环境（推荐），否则本地 node_modules
 function resolvePkgEntry(pkgDir) {
   const pkg = JSON.parse(fs.readFileSync(join(pkgDir, "package.json"), "utf8"));
   const dot = pkg.exports?.["."];
@@ -52,7 +52,7 @@ function resolvePkgEntry(pkgDir) {
   if (!entry) entry = pkg.main ?? "dist/index.js";
   return join(pkgDir, entry as string);
 }
-const envDir = process.env.RSPACK_ENV;
+const envDir = process.env.DSHANA_BUILD_ENV;
 const rolldownMod = envDir
   ? await import(pathToFileURL(resolvePkgEntry(join(envDir, "node_modules", "rolldown"))).href)
   : await import("rolldown");

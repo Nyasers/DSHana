@@ -15,8 +15,8 @@
 // packages/host/src/main.ts）。
 // node_modules/@dshana/**：把上面那份 scope 照原样再落一份——仓库树扮演「安装树」，
 //   DSH 的 runtime 解析模式从安装树 + bundle 依赖图算解析代、不建链接。出包时 pack 作同样的事。
-// 用法：node packages/app/src/cordis.ts [RSPACK_ENV=<构建环境目录>]（RSPACK_ENV 是通用构建
-// 环境目录，打包器与压缩工具都优先在那边解析；名字沿用旧口径，与打包器无关）
+// 用法：node packages/app/src/cordis.ts [DSHANA_BUILD_ENV=<构建环境目录>]（打包器与压缩工具
+// 都优先在那边解析）
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -30,7 +30,7 @@ import { cordisPkgDirs, cordisPkgFullName, cordisPkgName } from "../../../script
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".."); // packages/app/src → 仓库根
 
-// rolldown 解析（同 build-src：RSPACK_ENV 或本地 node_modules）
+// rolldown 解析（同 build-src：DSHANA_BUILD_ENV 或本地 node_modules）
 function resolvePkgEntry(pkgDir) {
   const pkg = JSON.parse(fs.readFileSync(join(pkgDir, "package.json"), "utf8"));
   const dot = pkg.exports?.["."];
@@ -39,7 +39,7 @@ function resolvePkgEntry(pkgDir) {
   else if (dot && typeof dot === "object") entry = dot.default ?? dot.import ?? dot.require ?? null;
   return join(pkgDir, entry || pkg.main || "dist/index.js");
 }
-const envDir = process.env.RSPACK_ENV;
+const envDir = process.env.DSHANA_BUILD_ENV;
 const rolldownMod = envDir
   ? await import(pathToFileURL(resolvePkgEntry(join(envDir, "node_modules", "rolldown"))).href)
   : await import("rolldown");
