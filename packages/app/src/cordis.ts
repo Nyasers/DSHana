@@ -8,7 +8,7 @@
 // `cordis.config.mjs` 是它的构建说明）；本文件是它们的组装器，归 `@dshana/app`。
 //   .cache/cordis/<包名去 scope>：3 子插件（dsh-provider / dsh-session / dsh-theme）：
 //     service 半 rolldown（源 index.ts → 产物 index.js bundle），theme 另出 client 半
-//     （client.ts → client.js，tsdown closure-factory）。目录名取**包名**
+//     （client.ts → client.js，rolldown closure-factory）。目录名取**包名**
 //     而不是源码目录名：DSH 按包名从安装树解析，两者必须对得上。
 // 组合（roster 行、对官方行的取值、@dshana/* insert）不在这里：那是组合层包
 // packages/dsh/app 的 cordis.patch.yml，随包由 profile 的层列选中（层列钉在
@@ -105,7 +105,7 @@ async function buildServiceHalves(packages, outRoot) {
   console.log(`cordis service 半（rolldown）-> ${outRoot}（${count} 个 ESM bundle）`);
 }
 
-// client 半（tsdown，有 client 描述字段的包）
+// client 半（rolldown，有 client 描述字段的包）
 async function buildClientHalves(packages, outRoot) {
   let count = 0;
   for (const { name, fullName, pkgDir, cfg } of packages) {
@@ -119,7 +119,7 @@ async function buildClientHalves(packages, outRoot) {
     });
     count += 1;
   }
-  console.log(`cordis client 半（tsdown）-> ${outRoot}（${count} 个 closure-factory bundle）`);
+  console.log(`cordis client 半（rolldown）-> ${outRoot}（${count} 个 closure-factory bundle）`);
 }
 
 // 主流程
