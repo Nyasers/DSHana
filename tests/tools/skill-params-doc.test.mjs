@@ -45,9 +45,9 @@ test("每个 action 各一节，判别键 action 不混进字段表", () => {
 
 test("字段来自 schema：required 与模型面一致，sessionId 带形态约束", () => {
   const doc = read(DOC_REL);
-  // open 的 task/cwd 必填，其余可选（与 parameters.required 同源）
+  // open 的 task 必填；cwd 可选（缺省取调用会话的工作区目录，与 parameters.required 同源）
   assert.match(doc, /^\| `task` \| string \| yes \|/m);
-  assert.match(doc, /^\| `cwd` \| string \| yes \|/m);
+  assert.match(doc, /^\| `cwd` \| string \| no \| Absolute working directory; omit to use the calling session's workspace cwd \|/m);
   assert.match(doc, /^\| `label` \| string \| no \|/m);
   // approve 的 outcome 是 enum 投影
   assert.match(doc, /^\| `outcome` \| `allowed-once` \\?\| `rejected` \| no \|/m);

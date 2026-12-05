@@ -48,6 +48,21 @@ import { readPresetRoster, findPreset, brokenReason, assertPresetInRoster, broke
 const errText = (e: unknown): string => ((e as any)?.message as string) || String(e);
 
 // ---- 归一/校验（纯函数面，便于单测）----
+
+/**
+ * 调用方会话的工作区目录（宿主随工具调用注入的 `context.workspace`）。
+ *
+ * 宿主从「这次调用所属会话」取 `{ cwd, folders }`：cwd 是该会话的工作目录，folders 是它挂在
+ * 名下的目录列表。确认不了会话的入口收到 `{ cwd: null, folders: [] }`。这里只读 cwd——folders
+ * 是「还可以从哪儿开工」的候选，不是默认值，用它替代会让模型以为自己在别的目录。
+ *
+ * 纯函数：脏形状（非字符串、空白串、context 缺失）一律当没有。
+ */
+export function readWorkspaceCwd(input: any): string {
+  const cwd = input && input.context && input.context.workspace && input.context.workspace.cwd;
+  return typeof cwd === "string" ? cwd.trim() : "";
+}
+
 export function normalizeCreateSend({ action, input }: { action?: unknown; input?: any } = {}) {
   const act = action === "send" ? "send" : action === "create" ? "create" : "";
   if (!act) throw new Error("session-run: action must be create / send");
@@ -55,12 +70,20 @@ export function normalizeCreateSend({ action, input }: { action?: unknown; input
   if (!taskText) {
     throw new Error((act === "create" ? "open" : "reply") + " requires task (task description / message text)");
   }
-  const cwd = String((input && input.cwd) || "").trim();
+  // cwd 只有 create 需要：显式给的最优先，没给就取调用会话的工作区目录（宿主注入的
+  // context.workspace.cwd）。send 沿用会话记录里的 cwd，所以不吃这条回落——回落会让回执
+  // 写出一个不会被任何请求使用的目录。
+  const explicitCwd = String((input && input.cwd) || "").trim();
+  const cwd = act === "create" ? explicitCwd || readWorkspaceCwd(input) : explicitCwd;
   const sessionId = String((input && input.sessionId) || "").trim();
   const label = String((input && input.label) || "").trim() || null;
   if (act === "create") {
     if (sessionId) throw new Error("open does not accept sessionId (it creates a new session; use reply to continue one)");
-    if (!cwd) throw new Error("open requires cwd (the sandbox working directory; there is no defaultCwd fallback)");
+    if (!cwd) {
+      throw new Error(
+        "open has no cwd: pass cwd explicitly, or call from a session whose workspace has one (context.workspace.cwd was empty)",
+      );
+    }
   } else {
     if (!sessionId) throw new Error("reply is missing a target session (pass a taskId handle or a sessionId credential)");
     if (!isValidSessionId(sessionId)) throw new Error("malformed sessionId (expected session-<UUID>): " + sessionId);

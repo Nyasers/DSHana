@@ -83,7 +83,8 @@ test("每个子命令只认自己的字段：open 看不到 approvalId，approve
   assert.equal(byCommand.reply.properties.agentPreset, undefined, "reply 不该有 agentPreset");
   assert.deepEqual(byCommand.reply.properties.mode.enum, ["queue", "steer"], "reply 的投递方式是二选一（排队另起一轮 / 插进正在跑的那一轮）");
   assert.equal(byCommand.open.properties.mode, undefined, "mode 只属于 reply（open 永远是新一轮）");
-  assert.ok(byCommand.open.required.includes("cwd"));
+  assert.ok(byCommand.open.properties.cwd, "cwd 仍在 open 的参数面上（只是不再必填）");
+  assert.equal(byCommand.open.required.includes("cwd"), false, "cwd 可省略（缺省取调用会话的工作区目录）");
   assert.ok(byCommand.open.required.includes("task"));
   assert.ok(byCommand.approve.required.includes("approvalId"));
   for (const cmd of ["close", "get"]) {
@@ -138,5 +139,17 @@ test("宿主注入的 context 被放行（形状随通道变，未知键不拦�
   const msg = await dispatch({ action: "open", task: "t", cwd: "C:\\w", context: hostContext });
   assert.ok(msg !== null);
   assert.doesNotMatch(msg, /invalid arguments/, "宿主 context 不该被判非法参数：" + msg);
+  assert.match(msg, /stub: 不该走到提交/, "闸门之后应继续走到提交链：" + msg);
+});
+
+test("cwd 可省略：带 workspace 的 context 过闸，缺省值交给会话层", async () => {
+  const hostContext = {
+    callToken: "tok",
+    workspace: { cwd: "C:\\work", folders: ["C:\\work"] },
+  };
+  // 缺 cwd 不再是 schema 层错误；工作区回落与「两处都空」的拒绝都在 normalizeCreateSend
+  const msg = await dispatch({ action: "open", task: "t", context: hostContext });
+  assert.ok(msg !== null);
+  assert.doesNotMatch(msg, /invalid arguments/, "缺 cwd 不该被判非法参数：" + msg);
   assert.match(msg, /stub: 不该走到提交/, "闸门之后应继续走到提交链：" + msg);
 });
