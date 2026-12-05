@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run pack:plugin-sdk",
-  "packedVersion": "1.6.19-beta",
+  "packedVersion": "1.6.20-beta",
   "packages": {
     "@hana/plugin-protocol": {
       "dir": "packages/plugin-protocol",
@@ -3515,7 +3515,7 @@
         "tasks.ts": "e40fbf317fe3e1f037e3c152bc2fbafacb7afa0eb78fd9cc9bf2d4c1c1156cda",
         "windows.ts": "3a832f4947637eccd4ff326aaaee6435f10ee2818baa144f50ed0c2e4f8233bc",
         "workspace.ts": "44c01bbde7bb6fda9221c95a2ea44a3369bc6ca1f49da25ae827c1f4f3fff289",
-        "package.json": "5e7d6de7a6c7e0dfe74739ce9cf92758f29de183e9c24332d11e0ea2569989fe",
+        "package.json": "e3de74e3893382f184d7a5993187b3fc1175eda844926d2e9d639b9cb373174a",
         "bundle/desktop/src/react/ui/ActionFeedbackIcons.tsx": "769274566961aca613ee4d1e14b0a116cfcb1252e2d5c98ac304dac9b45c8866",
         "bundle/desktop/src/react/ui/AntButton.module.css": "68b63e9aaee03a8beb0b71257ecd907e1744e540389b28f787e97f2672434191",
         "bundle/desktop/src/react/ui/AntButton.tsx": "35da44968d7e62cc9f58e7777cd0294af1793665258ce36119cfbea87b5be3b1",
