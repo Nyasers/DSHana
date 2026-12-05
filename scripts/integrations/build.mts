@@ -38,7 +38,7 @@ export function sourceSpecifiers(rootDir) {
   const types = new Set<string>();
   // 走 AST，不走正则：正则抖不清多行声明、注释和字符串里的同形文本，
   // 而漏掉一条 specifier 的后果是它既不进别名表（不内联）也不进 imported（两道闸都看它），
-  // 最后被 tsdown 留成外部 require，装到真机上才在 web boot 报 missed the module table。
+  // 最后被 client 半构建留成外部 require，装到真机上才在 web boot 报 missed the module table。
   // oxc 的节点直接带 importKind / exportKind，"type" 与 "value" 不用自己推。
   const add = (spec, typeOnly) => {
     // 相对路径 / 绝对路径 / 子路径别名不是包，不进外部表（相对导入由打包器自己拼）

@@ -22,19 +22,20 @@ The verification chain that matters, in order: `check:type` → `node --test tes
 
 ## Build chain: which bundler compiles what
 
-Three bundlers are in play. Before editing a build config, check which column you are in: the
-config keys are not interchangeable (tsdown wraps rolldown and speaks `deps.neverBundle`; rolldown
-speaks `treeshake` / `preserveEntrySignatures` / chunk naming).
+Every bundler in this repo is rolldown. swc appears only as a decorator transpiler inside the
+integrations server half, and upstream `@deepseek-ai/*` ships prebuilt by its own toolchain, not
+ours. Config keys are rolldown's: `treeshake` / `preserveEntrySignatures` / chunk naming /
+`external` / `transform.define`.
 
 | What | Bundler | Config |
 |---|---|---|
 | App body (`bin/app.mjs`, `bin/dsh.mjs`, `bin/port-probe.mjs`) | rolldown | `packages/app/src/rolldown.config.mts` |
 | cordis service half (`packages/dsh/*/index.js`) | rolldown | `packages/app/src/cordis/service-config.mts` |
-| cordis client half (`client.js`) | tsdown | `packages/app/src/cordis/client-config.mts` |
+| cordis client half (`client.js`) | rolldown | `packages/app/src/cordis/client-config.mts` |
 | Card UI (`ui/*.js`, `ui/*.css`) | rolldown + lightningcss | `packages/ui/src/rolldown.config.mts` |
-| integrations overlay, client half | tsdown | `scripts/integrations/build.mts` |
+| integrations overlay, client half | rolldown | `scripts/integrations/build.mts` |
 | integrations overlay, server half | rolldown + swc | `packages/app/src/cordis/server-config.mts` |
-| Upstream `@deepseek-ai/*` | tsdown (shipped prebuilt) | not ours |
+| Upstream `@deepseek-ai/*` | its own toolchain (shipped prebuilt) | not ours |
 
 **The integrations server half keeps swc for one cell only.** The integrations server half
 re-bundles upstream api packages whose source carries **standard (Stage 3) decorators**

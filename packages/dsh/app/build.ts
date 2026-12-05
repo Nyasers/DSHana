@@ -12,9 +12,9 @@
 // 依赖一律**外部化**：lib 里保留原生 import，树的解析代由本包 package.json 的 dependencies 声明，
 // 不内联也不打包——补丁里那些 name 行能不能解析，正是靠那份声明说了算。
 //
-// 用 tsdown（Rolldown 系）：本包的源码直接来自上游，那两处 ESM 写法
+// 用 rolldown：本包的源码直接来自上游，那两处 ESM 写法
 // （`new URL('../../../..', import.meta.url)`、`import.meta.resolve('open')`）在 webpack 语义的打包器下会被
-// 构建期接管（前者被当资源引用去解析、后者被判定为不支持的直接访问），而 tsdown 原样留给运行时。
+// 构建期接管（前者被当资源引用去解析、后者被判定为不支持的直接访问），而 rolldown 原样留给运行时。
 // 保留上游原文 = fork 的 delta 少两处。
 //
 // 落点两处：
@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, isAbsolute, join } from "node:path";
 
 import fs from "fs-extra";
-import { build } from "tsdown";
+import { rolldown } from "rolldown";
 
 import { BUNDLE_DIR, ROOT } from "../../../scripts/shared/paths.mts";
 
@@ -34,21 +34,28 @@ const PKG_DIR = dirname(fileURLToPath(import.meta.url)); // packages/dsh/app/
 const STATIC = ["package.json", "cordis.patch.yml", "presets", "locale"];
 
 async function buildLib() {
-  await build({
-    name: "@dshana/dsh-app",
-    entry: { index: join(PKG_DIR, "src", "index.ts"), startup: join(PKG_DIR, "src", "startup.ts") },
-    outDir: join(BUNDLE_DIR, "lib"),
-    format: "esm",
+  const bundle = await rolldown({
+    input: { index: join(PKG_DIR, "src", "index.ts"), startup: join(PKG_DIR, "src", "startup.ts") },
     platform: "node",
-    dts: false,
-    clean: true,
-    sourcemap: false,
-    minify: true,
     // 非相对、非绝对、非 node: 的说明符一律保持外部：树里由 dependencies 声明的那批包按原样 import。
-    deps: { neverBundle: (spec: string) => !spec.startsWith(".") && !isAbsolute(spec) },
-    outputOptions: { entryFileNames: "[name].js" },
+    external: (spec: string) => !spec.startsWith(".") && !isAbsolute(spec),
+    logLevel: "warn",
   });
-  console.log(`build:bundle lib/（tsdown，2 个入口，依赖外部化）-> ${BUNDLE_DIR}`);
+  try {
+    await bundle.write({
+      dir: join(BUNDLE_DIR, "lib"),
+      format: "esm",
+      entryFileNames: "[name].js",
+      // 共享 chunk 用 .mjs（与旧产物同形态）：包已声明 type: module，两种后缀都能加载，
+      // 但保持同一套文件名便于与安装树对账。
+      chunkFileNames: "[name]-[hash].mjs",
+      minify: true,
+      sourcemap: false,
+    });
+  } finally {
+    await bundle.close();
+  }
+  console.log(`build:bundle lib/（rolldown，2 个入口，依赖外部化）-> ${BUNDLE_DIR}`);
 }
 
 fs.removeSync(BUNDLE_DIR);
