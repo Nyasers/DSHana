@@ -17,21 +17,24 @@
 // CI 上没有，所以 CI 门禁（derive --check）不含本脚本。
 //
 // 同步后 SDK 内容变了，两处衍生要跟着走：
-//   · 锁文件与依赖树：pnpm update <包名>，再 pnpm install（待办里打出具体命令）
+//   · 锁文件与依赖树：pnpm install 重解析；没跟上时按包名点名 pnpm update <包名>
 //   · THIRD_PARTY_NOTICES.md 的版本号：pnpm run derive thirdparty
 //
-// 锁文件不会因为 vendor 里的 tgz 换了内容就重算：`file:` 依赖的 resolution 按 specifier 里的
-// 路径判定，路径没变时锁文件仍被判为有效，integrity 与 node_modules 里的包都停在旧 tgz 上。
-// 裸 pnpm install、--force、--fix-lockfile、--update-checksums、--no-prefer-frozen-lockfile
-// 都不触发重解析（连 tarball 都不读），只有按包名点名的 pnpm update 才会重读 tarball。
+// 锁文件会不会重算，取决于 tarball 里变了什么：`file:` 依赖的 resolution 按 specifier 的路径判定，
+// 路径没变时锁文件通常仍被判为有效；但 tarball 里的包版本变了会触发重解析——实测 pnpm 11.28.5
+// 在包版本 1.6.20-beta→1.6.22-beta 时，裸 pnpm install 就重算了两份 tgz 的 integrity 与 version，
+// 随后按包名点名的 pnpm update 反而成了 no-op。反过来只换内容、版本号不变的 tgz，install 可能不重算。
 // pnpm update 在 Windows 上会把 package.json 与锁文件里的 `file:` 路径写成反斜杠，提交前改回正斜杠。
-// 本脚本同步后自检 lock 里的 integrity：没跟上就把它作为待办打出来。
+//
+// 因此锁文件检查不放在同步里：同步那一刻 install 还没跑，报出来的必然是旧状态。检查由 postsync 的
+// install 之后那一步做（--verify-lock），有派生文件（manifest#minAppVersion、第三方声明）也跟着刷。
 //
 // 用法：
 //   pnpm run sync:vendor:sdk                          # 本脚本（sync:vendor 聚合入口会带上它）
 //   node scripts/vendor/sdk.mts                  # 同步（源自动探测）
 //   node scripts/vendor/sdk.mts --check          # 只校验
 //   node scripts/vendor/sdk.mts --source <dir>   # 指定源目录
+//   node scripts/vendor/sdk.mts --verify-lock    # 只查锁文件里的 tgz integrity（postsync 钩子调用）
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -111,21 +114,48 @@ function lockBehind(): string[] {
   });
 }
 
-/** 同步后的衍生待办：锁文件重解析要按包名点名；派生文件（第三方声明与 manifest#minAppVersion）
- *  由 postsync:vendor:sdk 钩子顺带刷新，不在这里要求人手跑 derive。 */
-function reportFollowUps(): void {
-  const behind = lockBehind();
-  if (behind.length) {
-    const names = behind.map((f) => TGZ_PACKAGES[f]).filter((n): n is string => Boolean(n));
-    console.log(`[sync-vendor-sdk] 锁文件停在旧 tgz（${behind.length} 个 integrity 未更新），重解析要按包名点名：`);
-    if (names.length) console.log(`  pnpm update ${names.join(" ")}`);
-    console.log("  （Windows 上 pnpm update 会把 file: 路径写成反斜杠，提交前改回正斜杠）");
+/** integrity 没跟上时的修正提示（按包名点名，Windows 路径问题一并提醒）。 */
+function lockHint(behind: string[]): string[] {
+  const names = behind.map((f) => TGZ_PACKAGES[f]).filter((n): n is string => Boolean(n));
+  const lines: string[] = [];
+  if (names.length) lines.push(`  pnpm update ${names.join(" ")}`);
+  lines.push("  （Windows 上 pnpm update 会把 file: 路径写成反斜杠，提交前改回正斜杠）");
+  return lines;
+}
+
+/** 锁文件里的 tgz integrity 报告：同步当下与 postsync 之后各打一次，文案不同——同步时还没 install，
+ *  只能预告交给 postsync；install 之后（--verify-lock）报的是落盘后的真实状态。 */
+function reportLock(deferred: boolean): void {
+  if (deferred) {
+    console.log("[sync-vendor-sdk] 锁文件 integrity 与派生文件由 postsync 钩子在 install 之后刷新并校验");
     return;
   }
-  console.log("[sync-vendor-sdk] 锁文件 integrity 已匹配；THIRD_PARTY_NOTICES 与 manifest#minAppVersion 由 postsync 钩子顺带刷新");
+  const behind = lockBehind();
+  if (!behind.length) {
+    console.log("[sync-vendor-sdk] 锁文件 integrity 已匹配");
+    return;
+  }
+  console.log(`[sync-vendor-sdk] 锁文件停在旧 tgz（${behind.length} 个 integrity 未更新）——install 没把它们带上来：`);
+  for (const line of lockHint(behind)) console.log(line);
+}
+
+/** --verify-lock：postsync 钩子在 install 与 derive 之后调用，锁文件没跟上就红。 */
+function verifyLock(): void {
+  const behind = lockBehind();
+  if (!behind.length) {
+    console.log("[sync-vendor-sdk] 锁文件 integrity 已匹配");
+    return;
+  }
+  console.error(`[sync-vendor-sdk] 锁文件停在旧 tgz（${behind.length} 个 integrity 未更新）`);
+  for (const line of lockHint(behind)) console.error(line);
+  process.exit(1);
 }
 
 function main(): void {
+  if (hasFlag("--verify-lock")) {
+    verifyLock();
+    return;
+  }
   const checkOnly = hasFlag("--check");
   const src = findSource();
 
@@ -174,17 +204,17 @@ function main(): void {
       process.exit(1);
     }
     console.log("[sync-vendor-sdk] 一致（5 个文件）");
-    reportFollowUps();
+    reportLock(false);
     return;
   }
 
   if (!changed.length) {
     console.log(`[sync-vendor-sdk] 无需同步（已是 packedVersion ${destVersion ?? "未知"}）`);
-    reportFollowUps();
+    reportLock(true);
     return;
   }
   console.log(`[sync-vendor-sdk] 已同步 ${changed.length} 个文件：${changed.join("、")}`);
-  reportFollowUps();
+  reportLock(true);
 }
 
 main();
