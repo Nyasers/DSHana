@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run pack:plugin-sdk",
-  "packedVersion": "1.6.16-beta",
+  "packedVersion": "1.6.19-beta",
   "packages": {
     "@hana/plugin-protocol": {
       "dir": "packages/plugin-protocol",
@@ -66,20 +66,21 @@
         "scripts/build-settings.mjs": "22280b8c232cf06175303fd2799a3c6a37ba52d569df45bf6a2823da0b1b0cd6",
         "scripts/settings-foundation.mjs": "c75376c9c9db63155e366f031836ff1631b4b0515e268641c7ed1b958b48b5b3",
         "tsconfig.settings.json": "abc798f029f030b7ef59864933d6b168a0ae43ce5376ea0419e4be9726e8297f",
-        "host/desktop/src/styles.css": "38f55edfaef1aadd11f0a9566f847ad7de72dedd64f4aa87e023aae3ec5a4de0",
+        "host/desktop/src/styles.css": "7c08e8c866c188d3f1128c38a16fd3976818ff365df51455462f601b5b663220",
         "bundle/desktop/src/react/ui/ActionFeedbackIcons.tsx": "769274566961aca613ee4d1e14b0a116cfcb1252e2d5c98ac304dac9b45c8866",
         "bundle/desktop/src/react/ui/AntButton.module.css": "68b63e9aaee03a8beb0b71257ecd907e1744e540389b28f787e97f2672434191",
         "bundle/desktop/src/react/ui/AntButton.tsx": "35da44968d7e62cc9f58e7777cd0294af1793665258ce36119cfbea87b5be3b1",
-        "bundle/desktop/src/react/ui/AntDesignProvider.tsx": "8bd03b24b0435b3347c1186f88c04979e54362bc20161ee3806732592f22cc6b",
+        "bundle/desktop/src/react/ui/AntDesignButtonContext.ts": "300b536d05df6550b6ebaa566d385da59bb2539c82f877104d1b96a65c25a6cf",
+        "bundle/desktop/src/react/ui/AntDesignProvider.tsx": "67e19fb643554687624d367ec3d09c113471baf53c76bf1575fbec1dbdcb3904",
         "bundle/desktop/src/react/ui/AntNumberInput.module.css": "f6c2da8773afc68c3a63498d904c9157125c1d450c6ae2ead9f0af8a741ae557",
         "bundle/desktop/src/react/ui/Button.module.css": "0ca32c933d985b9d6ec36963a44c8ea3254a1072572238f9f822d1d0de2d2d8c",
-        "bundle/desktop/src/react/ui/Button.tsx": "793c3b12525c2b4100cbfe42e2509c7f915b8872d481d7697a95864dbd121cb5",
+        "bundle/desktop/src/react/ui/Button.tsx": "a7813ecac82629bcb1d2543c645b5a2bdd677a3748f65d9927efa62ada9bf009",
         "bundle/desktop/src/react/ui/ContextMenu.module.css": "a53dfece00f54179f1e60b6587e53231b662677feab5375d1443705cc204575a",
         "bundle/desktop/src/react/ui/ContextMenu.tsx": "aa4f344caf67730a9763bc47257fce7b96c71f6350cd0a36b7e11396c6b00972",
         "bundle/desktop/src/react/ui/DropdownMenu.tsx": "72624bd2343a5031ca8735207d0a86b05b1076fb23315a994363a464583985bc",
         "bundle/desktop/src/react/ui/FolderRow.module.css": "4a6baa108a61445a989c24672a2372bb8c23fcceb75fa69b70f56ac47fb09db5",
         "bundle/desktop/src/react/ui/FolderRow.tsx": "b4d1f1b9efe6802514e8471d2f0e4e0fa0c30a6f19b34be33891d730bfc69802",
-        "bundle/desktop/src/react/ui/icons.tsx": "728226e98dee2135df7e0991d5d7b1c5c6c3ebcd4b94091d5c1c2496668ca567",
+        "bundle/desktop/src/react/ui/icons.tsx": "d3ec01b27a948bddf9d9a9ad988563bf0a0ff245c3e6a4e04a0985e11e4f6603",
         "bundle/desktop/src/react/ui/inherited-corner-scale.ts": "e80f5e6552ff4c6daa80cc3c3c4b5172b38c128f8b6951c04a31234741f00963",
         "bundle/desktop/src/react/ui/ListRow.module.css": "635d246aa60cfde3fa469552125cdebd30d2d860f40e3cce1f3d6d05f902b123",
         "bundle/desktop/src/react/ui/ListRow.tsx": "0864bf1a55e3195db8212e72f38c940750f1033c7fe82bbed44e11147295b343",
@@ -89,13 +90,13 @@
         "bundle/desktop/src/react/ui/SaveButton.module.css": "9fa5d58e0a8115b25f304e1b880271ea5d8ed2dd50c21d2b38b3232868c2e699",
         "bundle/desktop/src/react/ui/SaveButton.tsx": "abbf6d26dde03bb79588a8e99c22da85900f24a1fb8bb951139967f13af0f5da",
         "bundle/desktop/src/react/ui/SearchInput.module.css": "b79eadfaec2d37aba6629ffa5130099a0de90127283de91c8460f138cb787b12",
-        "bundle/desktop/src/react/ui/SelectActionMenu.module.css": "10ad28893311ccf6f90f7248916b9d50f2a0836af7b460e29fadd162e745d3af",
-        "bundle/desktop/src/react/ui/SelectActionMenu.tsx": "ad5db5cfda6c0ce1b3d23066580136063a4707c0e3c49721a00c308b63d9eee0",
-        "bundle/desktop/src/react/ui/SelectSearchable.module.css": "1f3dc9aa8a52c5e317e087e5ae6645908d06b0063f511f367da6d7174b1cca79",
-        "bundle/desktop/src/react/ui/SelectSearchable.tsx": "5e68a3277d6aa943485feff8078f8cb3551c5bed901e9ca1251f1095786c260d",
+        "bundle/desktop/src/react/ui/SelectActionMenu.module.css": "eb09d87eb9d4410d8b62cbea5a73a72756f5f3ccd3336a2b56f43bc344b98002",
+        "bundle/desktop/src/react/ui/SelectActionMenu.tsx": "545d6097ecb8cad2bacb54d8b45b88fed47898d6750055e59514cdd13e6db6eb",
+        "bundle/desktop/src/react/ui/SelectSearchable.module.css": "258ad49995659bc6dd9d1561d84cf6d444aab8c1d65d3cf89757de27d7cf0d07",
+        "bundle/desktop/src/react/ui/SelectSearchable.tsx": "a5518ae81e5f91c8b54fbcf8f70e75f9489b1ed5da8e715bd6376b2160d481bb",
         "bundle/desktop/src/react/ui/SelectWidget.module.css": "0936bf6f700f38a7ffa55c7849148bfadf31989e8beb2e3074a0f5893e2b9ad8",
-        "bundle/desktop/src/react/ui/SelectWidget.tsx": "7d0df931dd1760b42bca5456fb1a60700830d955d91e6287a119866a6c040e33",
-        "bundle/desktop/src/react/ui/settings-components.module.css": "17e3126862f9fddf42f0dec5aff604a7e4637d14a0381ac05cda5ecc2fb4e2ad",
+        "bundle/desktop/src/react/ui/SelectWidget.tsx": "d5f88d2c97421a39f04e15c8efb9e5ff983ff5abb8b3dd3d5f1b661de9825b0a",
+        "bundle/desktop/src/react/ui/settings-components.module.css": "f36bce63451c809e0dd00583f2b8548cdb74095ce85a036ea027970dc6691d2b",
         "bundle/desktop/src/react/ui/SettingsForm.module.css": "afd2545682ededb20aeff7624a589ed7fe7a4dcfbdba73fa704c5a44bc1939d5",
         "bundle/desktop/src/react/ui/SettingsPrimitives.tsx": "8e59dd4e6f57a067a1790d5c41f1a6804b053d7ad6101d963c844deba0f8328e",
         "bundle/desktop/src/react/ui/SettingsRow.tsx": "092445476b96d22036b3e3412dddf1c509fff663a7546398f3b1efb9e535fb0d",
@@ -115,7 +116,7 @@
         "bundle/desktop/src/react/ui/VerificationButton.tsx": "9b1ccdabdfb44ffb5c8a556a87e865c5a6cce9a9b7402561bf0970a10c89d4c9",
         "bundle/desktop/src/react/ui/window-surface.tsx": "2c21b4fa874022c6816b50c401a4f3246d4b26015bfffc31b5fc257face96628",
         "bundle/desktop/src/react/window-surface.ts": "f153750093ac51f9f17cb6b5b88000b37d6426430a540baf398340911d45ddf4",
-        "bundle/desktop/src/styles.css": "38f55edfaef1aadd11f0a9566f847ad7de72dedd64f4aa87e023aae3ec5a4de0",
+        "bundle/desktop/src/styles.css": "7c08e8c866c188d3f1128c38a16fd3976818ff365df51455462f601b5b663220",
         "bundle/desktop/src/themes/continuous-corners.css": "13f02e1bc445c7186fda002d30e35ae02873bc878c4a95f72b2cc4a96d411db3",
         "bundle/hana-peer-require-adapter:react": "missing",
         "bundle/packages/plugin-components/src/settings-entry.tsx": "cb38cc3947a1bfb4e11dfa0cc18f8e18ffb38c48ab75507a71c9a724a491c3fa",
@@ -215,8 +216,9 @@
         "bundle/desktop/src/react/services/client-layout-profile-source.ts": "15f6b83b198b20882703b0ad40d42c0cbc3988743c89d909d469dec1a7fc3936",
         "bundle/desktop/src/react/services/here.ts": "04ffe01e04faa00efa0d2ce1d76ba2fa2dc329d908740be21c23b1b2afab8553",
         "bundle/desktop/src/react/services/http-failure.ts": "ca060bc3ac4a1f733f3db38d675d2bc82d0addb9bae8ab355569d38c1a2253b2",
-        "bundle/desktop/src/react/services/open-preview-resource.tsx": "5e0bea38aa071ee7dbf919b3bec3a776099d038bc91e6ee675a7192d30119b40",
+        "bundle/desktop/src/react/services/open-preview-resource.tsx": "0daf23622b20bd063a3f92d212e69e0bd79875c967c89ceacbce88e7963283b4",
         "bundle/desktop/src/react/services/previewer-catalog.ts": "524fdbdb1ca8b690a0e2e70aab835273a6d1f150705262b355b3497b9be85654",
+        "bundle/desktop/src/react/services/previewer-choice-dialog.tsx": "cad20b6e238c68d1278ab721bdf2de0bab079b8b060dcd04cd1694b4e472766d",
         "bundle/desktop/src/react/services/previewer-choice.module.css": "6e59acce1af81b0ce3c05e5e89138f751160c178e56e02daecefc7e0685c2001",
         "bundle/desktop/src/react/services/remote-session-cache.ts": "6741739122ff85c1ecaa7dd3c2ef7c18fe77860d347b755513c6e075ad609396",
         "bundle/desktop/src/react/services/remote-snapshot-memory.ts": "002cd94c34cbe9ebe4a02d13dbd9d10a43823ef2daf468a4d7d6d63eddb0a6d3",
@@ -224,7 +226,7 @@
         "bundle/desktop/src/react/services/resource-access.ts": "67cf510a5521ad1b915453b629e9f4481669db19edbda62af090a5540d1196ca",
         "bundle/desktop/src/react/services/resource-io-preview.ts": "438da4549506d835163b6b1902f3976a06bd771866520d210d1ff9e0b0e86c5b",
         "bundle/desktop/src/react/services/resource-url.ts": "560757e152e31012dfab680a9555943a81088e86dc02a55c367be063c61159c7",
-        "bundle/desktop/src/react/services/server-connection.ts": "1705fef64333020c861e8582da0e3420f271e8d94d030a5564e5e4a653b6a738",
+        "bundle/desktop/src/react/services/server-connection.ts": "e8427a610f066c12dfbe4e40e35963c71ebd9229730c634b6e3e948958fe41b5",
         "bundle/desktop/src/react/services/session-file-upload.ts": "4da27f8778f7c7e91b9033967bc2ba4f117646433a012d66cd42093773d6d0e0",
         "bundle/desktop/src/react/services/session-owner-error.ts": "5e7e67184dca9e593b080c3c81ae97e7d8d9271f466e819ddadfa7706fcb21cd",
         "bundle/desktop/src/react/services/session-request.ts": "dc17f541cd70052fcfeeca15f0751677e6dcc03ff78ff093b9733609de270c19",
@@ -242,7 +244,7 @@
         "bundle/desktop/src/react/stores/bridge-slice.ts": "cd70a60a054876c4c7d842cf743c015199af8d2a031dfc88b5dcfb2dc8b884ca",
         "bundle/desktop/src/react/stores/browser-slice.ts": "0f567753ffd71c94ced3be475037cf037edd7c3f11cc4fa502013128c7ef5dea",
         "bundle/desktop/src/react/stores/card-host-consent-slice.ts": "7b4404620f366eda55214a8dcb35fbbe60498653d3780f73aeb8deeb9374728f",
-        "bundle/desktop/src/react/stores/casual-chat-slice.ts": "d8744a8c0e6bbdd22e6a5f514af5f3e42384b1525ae0b3874d2081238599783d",
+        "bundle/desktop/src/react/stores/casual-chat-slice.ts": "87e9e00b53c1d9bbcc448fd3b0bf9c6a725ae0917a5d70ec149432652965fb1f",
         "bundle/desktop/src/react/stores/chalkboard-slice.ts": "49395f93b8bf3ab84d8f3b05f67bd563de5e253162f528771713b65e3b0e08f6",
         "bundle/desktop/src/react/stores/channel-slice.ts": "47b59894f619ccf2665a20e1ca01524d837ab66689fea8fdd5c1e6b3be2e1a14",
         "bundle/desktop/src/react/stores/chat-find-slice.ts": "7f0a8039466c9f973e24a570f6c9611cf3fc3bf8500ca7c01e833d88b2046ea7",
@@ -326,7 +328,7 @@
         "bundle/desktop/src/react/ui/CardTitlebarTabs.module.css": "0067a826baeeb42c13b5cd59bcf9eab3bf9d3f847bd005f72888f84e3c75146f",
         "bundle/desktop/src/react/ui/CardTitlebarTabs.tsx": "22476f356c0e4bb65047cce7eb0fd1e039c1247ba296bfb175498fc3abee663c",
         "bundle/desktop/src/react/ui/CategoryPills.tsx": "e72944aef61ef21db5e3ae6ff00bf2bd521c21cd5b8892e5f2a760889d6b64fc",
-        "bundle/desktop/src/react/ui/Checkbox.tsx": "e274f6a765f2625e847b086ccfa39d85bb32546b267bead7375db9a391c9b694",
+        "bundle/desktop/src/react/ui/Checkbox.tsx": "2d2c30ec9997d1d5c13f6806025b7b93cbff6f9b27ce548d1d60d1422fa3ff86",
         "bundle/desktop/src/react/ui/ClassicFindBox.module.css": "811f36e1672c4707d4c8b23785bd2aa58a18913aaf50fc1a972deb93684317b6",
         "bundle/desktop/src/react/ui/ClassicFindBox.tsx": "9ec25d19658a929fe9b1b592504678e903d33863da9236ebcfe3989c3c6437c4",
         "bundle/desktop/src/react/ui/ColorSwatch.module.css": "5f131f000043a653b151ef5e9ad1ac7ace79b2d898ff4a83d195f75ba4db6216",
@@ -337,6 +339,7 @@
         "bundle/desktop/src/react/ui/CompactIconAction.tsx": "d555f521b2525806aeb7ebb1f5e7c13f7ae9bfaa8bd7ee5831e3f978d90892b8",
         "bundle/desktop/src/react/ui/ConfirmDialog.module.css": "a2ca77839734ffca95472cbd40d8f9aca28ed7b32a24de33e947f4af0fa82075",
         "bundle/desktop/src/react/ui/ConfirmDialog.tsx": "2b0e6e436a8e50df3768754f46f38d7955ba8c6c8d3e36fc6c582c25f9ae1558",
+        "bundle/desktop/src/react/ui/core.ts": "85841c521eaf1f118e4ad818b40b7471124a28d93fd6915e8bd9b5fa7bf011d0",
         "bundle/desktop/src/react/ui/CountBadge.module.css": "adf5d2913b1315d6fa69a21698303f2de6043c3991f7fa1a0a889f0899820012",
         "bundle/desktop/src/react/ui/CountBadge.tsx": "65f6d68f9e6ceff639534ad5d4030c567d024fc7246e9910e85e7d3f872d8f1b",
         "bundle/desktop/src/react/ui/DismissibleNotice.module.css": "53fdbd41d71ba6df5ae1c4a228b8a61080a04a70a9e22a77b9f89bbc8858eac4",
@@ -356,7 +359,7 @@
         "bundle/desktop/src/react/ui/frame-rate-cap.ts": "7a6589049e2dd5bbf2cbccc2e4a4ae7d2d1032479695907e435bc7c4cfd363b6",
         "bundle/desktop/src/react/ui/geometry-session.ts": "831fba434303f97008be3f94f8442cea19749d91a0ed6677ffd7e303df79e719",
         "bundle/desktop/src/react/ui/host-window-visibility.ts": "4ea9c8fe5383c4996f6b6a54bb4acc46387ad52c942f31c72d5c70d8b518bc22",
-        "bundle/desktop/src/react/ui/index.ts": "98ab00e07c737f8ae3300d0894fc3136e43dd73353273e90bda82289a3d76ec7",
+        "bundle/desktop/src/react/ui/index.ts": "7c70023b335fcab02ef950560aaa3ea07fa00bb1703ebe2beb2acee41c6f4092",
         "bundle/desktop/src/react/ui/InstalledExtensionsView.module.css": "8c5d1d7f7591a6ffaac3607b9abacc10cae79f4d0270a01a703914475da93017",
         "bundle/desktop/src/react/ui/InstalledExtensionsView.tsx": "83a431efa275eef72267132a1d3a8c937d36cf1056ad87a329e57e3f87b1d54f",
         "bundle/desktop/src/react/ui/KeyInput.module.css": "5fd6f21d33339caae162faa45a6359c26890843aa37c1d58c21e4f91664e8903",
@@ -378,17 +381,17 @@
         "bundle/desktop/src/react/ui/PageNavIcon.module.css": "6a4b4ee5bad460f7fa90a64155eea06548fc32394dc5efc309267d740a041040",
         "bundle/desktop/src/react/ui/PageNavIcon.tsx": "8f168704ba2743e1070962c0d94ad6bd8c59828634a1439b8d96f038486044d1",
         "bundle/desktop/src/react/ui/pixel-bloom.ts": "9e75bf6da1d8155b6f1821e4b929e57a3ad1623dea5df40ff51b3193d590e02d",
-        "bundle/desktop/src/react/ui/ProgressBar.module.css": "0f3db0cbec5e7a7b7913c93716eff523cf871705b0edbaf7f910e3df0e2d809f",
+        "bundle/desktop/src/react/ui/ProgressBar.module.css": "bee47a552d8ab49a96f240f2dbe9c68d7fe9e9164c2bf7cc49aa1f0ebb14547c",
         "bundle/desktop/src/react/ui/ProgressBar.tsx": "624f20d07099052622ab5572c69173706bc5c69a3ef02aba7b967dc80d1a053a",
-        "bundle/desktop/src/react/ui/provider-icons.ts": "a3bdc366c76a5bbaefcec9d56c61e7c327836196457f18bb694dfb92ca431600",
+        "bundle/desktop/src/react/ui/provider-icons.ts": "fe107bd0a9239f52d6a92494267d41ae26283a61f5103fcdf15998e999066fa3",
         "bundle/desktop/src/react/ui/ProviderIcon.module.css": "9003a5b1b77dca7aa23f6ef0e51b75ba5e5de4b014dd122be1b6214a86dd047b",
-        "bundle/desktop/src/react/ui/ProviderIcon.tsx": "c8c48d1221721c110b4662bd1f7517295dbb2d4d70f89cc2730f7c5ea27aec05",
+        "bundle/desktop/src/react/ui/ProviderIcon.tsx": "7e9ab46f98e9d4bde9d06ebb5b1473e4de39cf1164673965c5b351ea304eb0f1",
         "bundle/desktop/src/react/ui/ReorderList.module.css": "eab18833c8fc7eb77c9ebe9a89e1e5bd33638f0449d71ef067232337d16bf585",
         "bundle/desktop/src/react/ui/ReorderList.tsx": "64598942d70ce0514444743bd9b39fe52792a348f17c090027be979ee4d36ee7",
         "bundle/desktop/src/react/ui/RollValue.module.css": "64e3658bd189a9f47c1478917f854aa341aab5d06b518c13cf74e1fc5a723b2f",
         "bundle/desktop/src/react/ui/RollValue.tsx": "7b36dd361b51610343cd038bf288e23d7c126d0af6c5669ec49f0714950a0339",
-        "bundle/desktop/src/react/ui/SchemaSettingsForm.tsx": "cb53b5a1b74a3d6bd2abca3a370b1665979edfaf8da6a88843217c70c44161e1",
-        "bundle/desktop/src/react/ui/SearchInput.tsx": "0c160c6e9de0c2235081678023d245a1fbc7861a7689d72f505728dda8a33308",
+        "bundle/desktop/src/react/ui/SchemaSettingsForm.tsx": "35b8f8ac7a02ffc639401e6872b2d5c2e3d4f68d76e579f590a78c8b786d7077",
+        "bundle/desktop/src/react/ui/SearchInput.tsx": "5c76d14c9efb33beb76f44d41f3d212060b6a38644000600dca1e822bdd14dab",
         "bundle/desktop/src/react/ui/SourcePresence.tsx": "9e3dae3c428e92b65f535baa3089f50bf1a8ffdb8eb59eec703704f225dc3650",
         "bundle/desktop/src/react/ui/square-corners.css": "0364992e377575aa8cd99cdd01efe66e0c297c2897815584ab3f280de5e834c0",
         "bundle/desktop/src/react/ui/StatusDot.module.css": "99f5716266e8c78c9d684c83180347b8b5986dfccedcb13bcd8b6a80c13ebb89",
@@ -485,7 +488,7 @@
         "bundle/shared/card-presentation.ts": "213d58a54e4a50e93ea52adf5d7bf2f746fac781658ea1c1195d9264e1b827fa",
         "bundle/shared/card-renderer-state-budget.ts": "b070e6bb381e6fe594bfbbc51032d08b7f541978dc033f23c2600157cfd00e1f",
         "bundle/shared/card-state-sync-wire.ts": "dd8996666e2e449144ed2b9a24339fedcd646235d59c95cb28801818110e52e1",
-        "bundle/shared/casual-grouping.ts": "2037816468bae047797777aca98b4b9fd14d416db35da298106f3b0da7898db3",
+        "bundle/shared/casual-grouping.ts": "7894b383e1db39ce36d19ba41a0b78ca59500c2585f1b029788d9c1109023a16",
         "bundle/shared/chalkboard-layout.ts": "6732328e6fbf8a08c58bcfe5a2538962319170f8e39e79447b6173dfcad37237",
         "bundle/shared/chalkboard-layout/card-restore-placement.ts": "1bcd70375d01c8e6128425918928882371447b81bff83bfd2a901ad430dc657f",
         "bundle/shared/chalkboard-layout/card-title-source.ts": "6b2bbfa75ada2000426a561dcf8a68662991cd7ef7ce1aa6dc14639a599776a9",
@@ -506,7 +509,7 @@
         "bundle/shared/contract-versions.ts": "308039f62bfbcb712ab52dd400fec761ee911f5f01af5f9dbd048d32b8fcb6fe",
         "bundle/shared/device-approval-request-type.ts": "b7cd5d3886647ecbc722ff923f2bfb22f4d88eaeb317fc9a9c7035d46ec2e906",
         "bundle/shared/error-bus.ts": "859a3de702877b47c75366dbaf2b95716c1fae0aaa3de55d4dd0709e16076288",
-        "bundle/shared/error-user-messages.ts": "5d003b5a5050809e1834d25ad3b06d73f04dc3236f5f98d019d9f2d93c74d00f",
+        "bundle/shared/error-user-messages.ts": "c1f6e1d53c23c1e17d9d26f288188331d4dc6fb5686529fac5c721cf37aa6acc",
         "bundle/shared/errors.ts": "cd9e8dc4f24ff9a2d0e8422b667157acb18f4b23a876171268b640fe0178551f",
         "bundle/shared/exit-device-id.ts": "34db703cb07c3cc079b5a8f27e4b8b9ebe6d51a471c9edf09f8e23727069b634",
         "bundle/shared/image-mime.ts": "44e02e44a4e7fc5ace8d622d64dd7ca2c5137c0711acdcf955de1ca12737e208",
@@ -522,7 +525,7 @@
         "bundle/shared/preview/view-action-contract.ts": "3eecad463727e787e2585d8da4fe0d11df35091c3d8cede80f954b151f2664c4",
         "bundle/shared/remote-session-cache-policy.ts": "125ff5a16abd307044d0e896b648664608e51bb6ffb0510cef22f8219662ac8d",
         "bundle/shared/session-background-task.ts": "ac692f04427b00cd87c806f6f7695d7a83ead92bb7e9d8dfac59405171dc187b",
-        "bundle/shared/session-namespace.ts": "a9826cc7c41cf9d5c082bde3a2a5565abfd833fecfeddd486df275b9d56ed276",
+        "bundle/shared/session-namespace.ts": "a14b5c1a9b4b3ba3e6214d338373ddff2ab1daacab0d664b7a167033d295d12d",
         "bundle/shared/sidebar-ui-state.ts": "955b44b68a5c87fb72af1190a8318265a355965403581df09a077170daa67598",
         "bundle/shared/studio-access-contract.ts": "1192fe11c56f5339411a35836bfe54a78e1b2ec8e265fc1ed7de2edb47fbd005",
         "bundle/shared/sub-conversation.ts": "a3236a7ad85778cb920e113cca506bc7d6e88a49e8502239968e0032fc29d13f",
@@ -641,8 +644,12 @@
                 "bytes": 2577
               },
               {
+                "path": "desktop/src/react/ui/AntDesignButtonContext.ts",
+                "bytes": 462
+              },
+              {
                 "path": "desktop/src/react/ui/AntDesignProvider.tsx",
-                "bytes": 5055
+                "bytes": 5537
               },
               {
                 "path": "desktop/src/react/ui/AntNumberInput.module.css",
@@ -654,7 +661,7 @@
               },
               {
                 "path": "desktop/src/react/ui/Button.tsx",
-                "bytes": 1462
+                "bytes": 1416
               },
               {
                 "path": "desktop/src/react/ui/ContextMenu.module.css",
@@ -678,7 +685,7 @@
               },
               {
                 "path": "desktop/src/react/ui/icons.tsx",
-                "bytes": 19880
+                "bytes": 20372
               },
               {
                 "path": "desktop/src/react/ui/inherited-corner-scale.ts",
@@ -718,19 +725,19 @@
               },
               {
                 "path": "desktop/src/react/ui/SelectActionMenu.module.css",
-                "bytes": 2872
+                "bytes": 3097
               },
               {
                 "path": "desktop/src/react/ui/SelectActionMenu.tsx",
-                "bytes": 9668
+                "bytes": 9609
               },
               {
                 "path": "desktop/src/react/ui/SelectSearchable.module.css",
-                "bytes": 626
+                "bytes": 792
               },
               {
                 "path": "desktop/src/react/ui/SelectSearchable.tsx",
-                "bytes": 9906
+                "bytes": 11673
               },
               {
                 "path": "desktop/src/react/ui/SelectWidget.module.css",
@@ -738,11 +745,11 @@
               },
               {
                 "path": "desktop/src/react/ui/SelectWidget.tsx",
-                "bytes": 11335
+                "bytes": 11294
               },
               {
                 "path": "desktop/src/react/ui/settings-components.module.css",
-                "bytes": 13873
+                "bytes": 13892
               },
               {
                 "path": "desktop/src/react/ui/SettingsForm.module.css",
@@ -822,7 +829,7 @@
               },
               {
                 "path": "desktop/src/styles.css",
-                "bytes": 96258
+                "bytes": 96627
               },
               {
                 "path": "desktop/src/themes/continuous-corners.css",
@@ -1227,11 +1234,15 @@
               },
               {
                 "path": "desktop/src/react/services/open-preview-resource.tsx",
-                "bytes": 9958
+                "bytes": 7223
               },
               {
                 "path": "desktop/src/react/services/previewer-catalog.ts",
                 "bytes": 10992
+              },
+              {
+                "path": "desktop/src/react/services/previewer-choice-dialog.tsx",
+                "bytes": 3465
               },
               {
                 "path": "desktop/src/react/services/previewer-choice.module.css",
@@ -1263,7 +1274,7 @@
               },
               {
                 "path": "desktop/src/react/services/server-connection.ts",
-                "bytes": 28870
+                "bytes": 29025
               },
               {
                 "path": "desktop/src/react/services/session-file-upload.ts",
@@ -1335,7 +1346,7 @@
               },
               {
                 "path": "desktop/src/react/stores/casual-chat-slice.ts",
-                "bytes": 8195
+                "bytes": 8204
               },
               {
                 "path": "desktop/src/react/stores/chalkboard-slice.ts",
@@ -1642,8 +1653,12 @@
                 "bytes": 2577
               },
               {
+                "path": "desktop/src/react/ui/AntDesignButtonContext.ts",
+                "bytes": 462
+              },
+              {
                 "path": "desktop/src/react/ui/AntDesignProvider.tsx",
-                "bytes": 5055
+                "bytes": 5537
               },
               {
                 "path": "desktop/src/react/ui/AntNumberInput.module.css",
@@ -1663,7 +1678,7 @@
               },
               {
                 "path": "desktop/src/react/ui/Button.tsx",
-                "bytes": 1462
+                "bytes": 1416
               },
               {
                 "path": "desktop/src/react/ui/ButtonLink.tsx",
@@ -1699,7 +1714,7 @@
               },
               {
                 "path": "desktop/src/react/ui/Checkbox.tsx",
-                "bytes": 1209
+                "bytes": 1467
               },
               {
                 "path": "desktop/src/react/ui/ClassicFindBox.module.css",
@@ -1748,6 +1763,10 @@
               {
                 "path": "desktop/src/react/ui/ContextMenu.tsx",
                 "bytes": 27873
+              },
+              {
+                "path": "desktop/src/react/ui/core.ts",
+                "bytes": 1035
               },
               {
                 "path": "desktop/src/react/ui/CountBadge.module.css",
@@ -1839,11 +1858,11 @@
               },
               {
                 "path": "desktop/src/react/ui/icons.tsx",
-                "bytes": 19880
+                "bytes": 20372
               },
               {
                 "path": "desktop/src/react/ui/index.ts",
-                "bytes": 6729
+                "bytes": 5996
               },
               {
                 "path": "desktop/src/react/ui/inherited-corner-scale.ts",
@@ -1955,7 +1974,7 @@
               },
               {
                 "path": "desktop/src/react/ui/ProgressBar.module.css",
-                "bytes": 1117
+                "bytes": 1192
               },
               {
                 "path": "desktop/src/react/ui/ProgressBar.tsx",
@@ -1963,7 +1982,7 @@
               },
               {
                 "path": "desktop/src/react/ui/provider-icons.ts",
-                "bytes": 47869
+                "bytes": 47981
               },
               {
                 "path": "desktop/src/react/ui/ProviderIcon.module.css",
@@ -1971,7 +1990,7 @@
               },
               {
                 "path": "desktop/src/react/ui/ProviderIcon.tsx",
-                "bytes": 4457
+                "bytes": 4485
               },
               {
                 "path": "desktop/src/react/ui/ReorderList.module.css",
@@ -1999,7 +2018,7 @@
               },
               {
                 "path": "desktop/src/react/ui/SchemaSettingsForm.tsx",
-                "bytes": 8670
+                "bytes": 8356
               },
               {
                 "path": "desktop/src/react/ui/SearchInput.module.css",
@@ -2007,23 +2026,23 @@
               },
               {
                 "path": "desktop/src/react/ui/SearchInput.tsx",
-                "bytes": 1535
+                "bytes": 1795
               },
               {
                 "path": "desktop/src/react/ui/SelectActionMenu.module.css",
-                "bytes": 2872
+                "bytes": 3097
               },
               {
                 "path": "desktop/src/react/ui/SelectActionMenu.tsx",
-                "bytes": 9668
+                "bytes": 9609
               },
               {
                 "path": "desktop/src/react/ui/SelectSearchable.module.css",
-                "bytes": 626
+                "bytes": 792
               },
               {
                 "path": "desktop/src/react/ui/SelectSearchable.tsx",
-                "bytes": 9906
+                "bytes": 11673
               },
               {
                 "path": "desktop/src/react/ui/SelectWidget.module.css",
@@ -2031,11 +2050,11 @@
               },
               {
                 "path": "desktop/src/react/ui/SelectWidget.tsx",
-                "bytes": 11335
+                "bytes": 11294
               },
               {
                 "path": "desktop/src/react/ui/settings-components.module.css",
-                "bytes": 13873
+                "bytes": 13892
               },
               {
                 "path": "desktop/src/react/ui/SettingsForm.module.css",
@@ -2331,7 +2350,7 @@
               },
               {
                 "path": "desktop/src/styles.css",
-                "bytes": 96258
+                "bytes": 96627
               },
               {
                 "path": "desktop/src/themes/continuous-corners.css",
@@ -2515,7 +2534,7 @@
               },
               {
                 "path": "shared/casual-grouping.ts",
-                "bytes": 8104
+                "bytes": 8630
               },
               {
                 "path": "shared/chalkboard-layout.ts",
@@ -2599,7 +2618,7 @@
               },
               {
                 "path": "shared/error-user-messages.ts",
-                "bytes": 16895
+                "bytes": 17092
               },
               {
                 "path": "shared/errors.ts",
@@ -2663,7 +2682,7 @@
               },
               {
                 "path": "shared/session-namespace.ts",
-                "bytes": 23699
+                "bytes": 23737
               },
               {
                 "path": "shared/sidebar-ui-state.ts",
@@ -2719,8 +2738,12 @@
                 "bytes": 2577
               },
               {
+                "path": "desktop/src/react/ui/AntDesignButtonContext.ts",
+                "bytes": 462
+              },
+              {
                 "path": "desktop/src/react/ui/AntDesignProvider.tsx",
-                "bytes": 5055
+                "bytes": 5537
               },
               {
                 "path": "desktop/src/react/ui/AntNumberInput.module.css",
@@ -2732,7 +2755,7 @@
               },
               {
                 "path": "desktop/src/react/ui/Button.tsx",
-                "bytes": 1462
+                "bytes": 1416
               },
               {
                 "path": "desktop/src/react/ui/ContextMenu.module.css",
@@ -2764,7 +2787,7 @@
               },
               {
                 "path": "desktop/src/react/ui/icons.tsx",
-                "bytes": 19880
+                "bytes": 20372
               },
               {
                 "path": "desktop/src/react/ui/inherited-corner-scale.ts",
@@ -2804,19 +2827,19 @@
               },
               {
                 "path": "desktop/src/react/ui/SelectActionMenu.module.css",
-                "bytes": 2872
+                "bytes": 3097
               },
               {
                 "path": "desktop/src/react/ui/SelectActionMenu.tsx",
-                "bytes": 9668
+                "bytes": 9609
               },
               {
                 "path": "desktop/src/react/ui/SelectSearchable.module.css",
-                "bytes": 626
+                "bytes": 792
               },
               {
                 "path": "desktop/src/react/ui/SelectSearchable.tsx",
-                "bytes": 9906
+                "bytes": 11673
               },
               {
                 "path": "desktop/src/react/ui/SelectWidget.module.css",
@@ -2824,11 +2847,11 @@
               },
               {
                 "path": "desktop/src/react/ui/SelectWidget.tsx",
-                "bytes": 11335
+                "bytes": 11294
               },
               {
                 "path": "desktop/src/react/ui/settings-components.module.css",
-                "bytes": 13873
+                "bytes": 13892
               },
               {
                 "path": "desktop/src/react/ui/SettingsForm.module.css",
@@ -2916,7 +2939,7 @@
               },
               {
                 "path": "desktop/src/styles.css",
-                "bytes": 96258
+                "bytes": 96627
               },
               {
                 "path": "desktop/src/themes/continuous-corners.css",
@@ -3492,20 +3515,21 @@
         "tasks.ts": "e40fbf317fe3e1f037e3c152bc2fbafacb7afa0eb78fd9cc9bf2d4c1c1156cda",
         "windows.ts": "3a832f4947637eccd4ff326aaaee6435f10ee2818baa144f50ed0c2e4f8233bc",
         "workspace.ts": "44c01bbde7bb6fda9221c95a2ea44a3369bc6ca1f49da25ae827c1f4f3fff289",
-        "package.json": "f73bd8a9b8c5bc67aca33fd825611333b751127b9dad8fabd3426b7bbed88290",
+        "package.json": "5e7d6de7a6c7e0dfe74739ce9cf92758f29de183e9c24332d11e0ea2569989fe",
         "bundle/desktop/src/react/ui/ActionFeedbackIcons.tsx": "769274566961aca613ee4d1e14b0a116cfcb1252e2d5c98ac304dac9b45c8866",
         "bundle/desktop/src/react/ui/AntButton.module.css": "68b63e9aaee03a8beb0b71257ecd907e1744e540389b28f787e97f2672434191",
         "bundle/desktop/src/react/ui/AntButton.tsx": "35da44968d7e62cc9f58e7777cd0294af1793665258ce36119cfbea87b5be3b1",
-        "bundle/desktop/src/react/ui/AntDesignProvider.tsx": "8bd03b24b0435b3347c1186f88c04979e54362bc20161ee3806732592f22cc6b",
+        "bundle/desktop/src/react/ui/AntDesignButtonContext.ts": "300b536d05df6550b6ebaa566d385da59bb2539c82f877104d1b96a65c25a6cf",
+        "bundle/desktop/src/react/ui/AntDesignProvider.tsx": "67e19fb643554687624d367ec3d09c113471baf53c76bf1575fbec1dbdcb3904",
         "bundle/desktop/src/react/ui/AntNumberInput.module.css": "f6c2da8773afc68c3a63498d904c9157125c1d450c6ae2ead9f0af8a741ae557",
         "bundle/desktop/src/react/ui/Button.module.css": "0ca32c933d985b9d6ec36963a44c8ea3254a1072572238f9f822d1d0de2d2d8c",
-        "bundle/desktop/src/react/ui/Button.tsx": "793c3b12525c2b4100cbfe42e2509c7f915b8872d481d7697a95864dbd121cb5",
+        "bundle/desktop/src/react/ui/Button.tsx": "a7813ecac82629bcb1d2543c645b5a2bdd677a3748f65d9927efa62ada9bf009",
         "bundle/desktop/src/react/ui/ContextMenu.module.css": "a53dfece00f54179f1e60b6587e53231b662677feab5375d1443705cc204575a",
         "bundle/desktop/src/react/ui/ContextMenu.tsx": "aa4f344caf67730a9763bc47257fce7b96c71f6350cd0a36b7e11396c6b00972",
         "bundle/desktop/src/react/ui/DropdownMenu.tsx": "72624bd2343a5031ca8735207d0a86b05b1076fb23315a994363a464583985bc",
         "bundle/desktop/src/react/ui/FolderRow.module.css": "4a6baa108a61445a989c24672a2372bb8c23fcceb75fa69b70f56ac47fb09db5",
         "bundle/desktop/src/react/ui/FolderRow.tsx": "b4d1f1b9efe6802514e8471d2f0e4e0fa0c30a6f19b34be33891d730bfc69802",
-        "bundle/desktop/src/react/ui/icons.tsx": "728226e98dee2135df7e0991d5d7b1c5c6c3ebcd4b94091d5c1c2496668ca567",
+        "bundle/desktop/src/react/ui/icons.tsx": "d3ec01b27a948bddf9d9a9ad988563bf0a0ff245c3e6a4e04a0985e11e4f6603",
         "bundle/desktop/src/react/ui/inherited-corner-scale.ts": "e80f5e6552ff4c6daa80cc3c3c4b5172b38c128f8b6951c04a31234741f00963",
         "bundle/desktop/src/react/ui/ListRow.module.css": "635d246aa60cfde3fa469552125cdebd30d2d860f40e3cce1f3d6d05f902b123",
         "bundle/desktop/src/react/ui/ListRow.tsx": "0864bf1a55e3195db8212e72f38c940750f1033c7fe82bbed44e11147295b343",
@@ -3515,13 +3539,13 @@
         "bundle/desktop/src/react/ui/SaveButton.module.css": "9fa5d58e0a8115b25f304e1b880271ea5d8ed2dd50c21d2b38b3232868c2e699",
         "bundle/desktop/src/react/ui/SaveButton.tsx": "abbf6d26dde03bb79588a8e99c22da85900f24a1fb8bb951139967f13af0f5da",
         "bundle/desktop/src/react/ui/SearchInput.module.css": "b79eadfaec2d37aba6629ffa5130099a0de90127283de91c8460f138cb787b12",
-        "bundle/desktop/src/react/ui/SelectActionMenu.module.css": "10ad28893311ccf6f90f7248916b9d50f2a0836af7b460e29fadd162e745d3af",
-        "bundle/desktop/src/react/ui/SelectActionMenu.tsx": "ad5db5cfda6c0ce1b3d23066580136063a4707c0e3c49721a00c308b63d9eee0",
-        "bundle/desktop/src/react/ui/SelectSearchable.module.css": "1f3dc9aa8a52c5e317e087e5ae6645908d06b0063f511f367da6d7174b1cca79",
-        "bundle/desktop/src/react/ui/SelectSearchable.tsx": "5e68a3277d6aa943485feff8078f8cb3551c5bed901e9ca1251f1095786c260d",
+        "bundle/desktop/src/react/ui/SelectActionMenu.module.css": "eb09d87eb9d4410d8b62cbea5a73a72756f5f3ccd3336a2b56f43bc344b98002",
+        "bundle/desktop/src/react/ui/SelectActionMenu.tsx": "545d6097ecb8cad2bacb54d8b45b88fed47898d6750055e59514cdd13e6db6eb",
+        "bundle/desktop/src/react/ui/SelectSearchable.module.css": "258ad49995659bc6dd9d1561d84cf6d444aab8c1d65d3cf89757de27d7cf0d07",
+        "bundle/desktop/src/react/ui/SelectSearchable.tsx": "a5518ae81e5f91c8b54fbcf8f70e75f9489b1ed5da8e715bd6376b2160d481bb",
         "bundle/desktop/src/react/ui/SelectWidget.module.css": "0936bf6f700f38a7ffa55c7849148bfadf31989e8beb2e3074a0f5893e2b9ad8",
-        "bundle/desktop/src/react/ui/SelectWidget.tsx": "7d0df931dd1760b42bca5456fb1a60700830d955d91e6287a119866a6c040e33",
-        "bundle/desktop/src/react/ui/settings-components.module.css": "17e3126862f9fddf42f0dec5aff604a7e4637d14a0381ac05cda5ecc2fb4e2ad",
+        "bundle/desktop/src/react/ui/SelectWidget.tsx": "d5f88d2c97421a39f04e15c8efb9e5ff983ff5abb8b3dd3d5f1b661de9825b0a",
+        "bundle/desktop/src/react/ui/settings-components.module.css": "f36bce63451c809e0dd00583f2b8548cdb74095ce85a036ea027970dc6691d2b",
         "bundle/desktop/src/react/ui/SettingsForm.module.css": "afd2545682ededb20aeff7624a589ed7fe7a4dcfbdba73fa704c5a44bc1939d5",
         "bundle/desktop/src/react/ui/SettingsPrimitives.tsx": "8e59dd4e6f57a067a1790d5c41f1a6804b053d7ad6101d963c844deba0f8328e",
         "bundle/desktop/src/react/ui/SettingsRow.tsx": "092445476b96d22036b3e3412dddf1c509fff663a7546398f3b1efb9e535fb0d",
@@ -3541,7 +3565,7 @@
         "bundle/desktop/src/react/ui/VerificationButton.tsx": "9b1ccdabdfb44ffb5c8a556a87e865c5a6cce9a9b7402561bf0970a10c89d4c9",
         "bundle/desktop/src/react/ui/window-surface.tsx": "2c21b4fa874022c6816b50c401a4f3246d4b26015bfffc31b5fc257face96628",
         "bundle/desktop/src/react/window-surface.ts": "f153750093ac51f9f17cb6b5b88000b37d6426430a540baf398340911d45ddf4",
-        "bundle/desktop/src/styles.css": "38f55edfaef1aadd11f0a9566f847ad7de72dedd64f4aa87e023aae3ec5a4de0",
+        "bundle/desktop/src/styles.css": "7c08e8c866c188d3f1128c38a16fd3976818ff365df51455462f601b5b663220",
         "bundle/desktop/src/themes/continuous-corners.css": "13f02e1bc445c7186fda002d30e35ae02873bc878c4a95f72b2cc4a96d411db3",
         "bundle/hana-peer-require-adapter:react": "missing",
         "bundle/packages/plugin-components/src/settings-entry.tsx": "cb38cc3947a1bfb4e11dfa0cc18f8e18ffb38c48ab75507a71c9a724a491c3fa",
@@ -3641,8 +3665,9 @@
         "bundle/desktop/src/react/services/client-layout-profile-source.ts": "15f6b83b198b20882703b0ad40d42c0cbc3988743c89d909d469dec1a7fc3936",
         "bundle/desktop/src/react/services/here.ts": "04ffe01e04faa00efa0d2ce1d76ba2fa2dc329d908740be21c23b1b2afab8553",
         "bundle/desktop/src/react/services/http-failure.ts": "ca060bc3ac4a1f733f3db38d675d2bc82d0addb9bae8ab355569d38c1a2253b2",
-        "bundle/desktop/src/react/services/open-preview-resource.tsx": "5e0bea38aa071ee7dbf919b3bec3a776099d038bc91e6ee675a7192d30119b40",
+        "bundle/desktop/src/react/services/open-preview-resource.tsx": "0daf23622b20bd063a3f92d212e69e0bd79875c967c89ceacbce88e7963283b4",
         "bundle/desktop/src/react/services/previewer-catalog.ts": "524fdbdb1ca8b690a0e2e70aab835273a6d1f150705262b355b3497b9be85654",
+        "bundle/desktop/src/react/services/previewer-choice-dialog.tsx": "cad20b6e238c68d1278ab721bdf2de0bab079b8b060dcd04cd1694b4e472766d",
         "bundle/desktop/src/react/services/previewer-choice.module.css": "6e59acce1af81b0ce3c05e5e89138f751160c178e56e02daecefc7e0685c2001",
         "bundle/desktop/src/react/services/remote-session-cache.ts": "6741739122ff85c1ecaa7dd3c2ef7c18fe77860d347b755513c6e075ad609396",
         "bundle/desktop/src/react/services/remote-snapshot-memory.ts": "002cd94c34cbe9ebe4a02d13dbd9d10a43823ef2daf468a4d7d6d63eddb0a6d3",
@@ -3650,7 +3675,7 @@
         "bundle/desktop/src/react/services/resource-access.ts": "67cf510a5521ad1b915453b629e9f4481669db19edbda62af090a5540d1196ca",
         "bundle/desktop/src/react/services/resource-io-preview.ts": "438da4549506d835163b6b1902f3976a06bd771866520d210d1ff9e0b0e86c5b",
         "bundle/desktop/src/react/services/resource-url.ts": "560757e152e31012dfab680a9555943a81088e86dc02a55c367be063c61159c7",
-        "bundle/desktop/src/react/services/server-connection.ts": "1705fef64333020c861e8582da0e3420f271e8d94d030a5564e5e4a653b6a738",
+        "bundle/desktop/src/react/services/server-connection.ts": "e8427a610f066c12dfbe4e40e35963c71ebd9229730c634b6e3e948958fe41b5",
         "bundle/desktop/src/react/services/session-file-upload.ts": "4da27f8778f7c7e91b9033967bc2ba4f117646433a012d66cd42093773d6d0e0",
         "bundle/desktop/src/react/services/session-owner-error.ts": "5e7e67184dca9e593b080c3c81ae97e7d8d9271f466e819ddadfa7706fcb21cd",
         "bundle/desktop/src/react/services/session-request.ts": "dc17f541cd70052fcfeeca15f0751677e6dcc03ff78ff093b9733609de270c19",
@@ -3668,7 +3693,7 @@
         "bundle/desktop/src/react/stores/bridge-slice.ts": "cd70a60a054876c4c7d842cf743c015199af8d2a031dfc88b5dcfb2dc8b884ca",
         "bundle/desktop/src/react/stores/browser-slice.ts": "0f567753ffd71c94ced3be475037cf037edd7c3f11cc4fa502013128c7ef5dea",
         "bundle/desktop/src/react/stores/card-host-consent-slice.ts": "7b4404620f366eda55214a8dcb35fbbe60498653d3780f73aeb8deeb9374728f",
-        "bundle/desktop/src/react/stores/casual-chat-slice.ts": "d8744a8c0e6bbdd22e6a5f514af5f3e42384b1525ae0b3874d2081238599783d",
+        "bundle/desktop/src/react/stores/casual-chat-slice.ts": "87e9e00b53c1d9bbcc448fd3b0bf9c6a725ae0917a5d70ec149432652965fb1f",
         "bundle/desktop/src/react/stores/chalkboard-slice.ts": "49395f93b8bf3ab84d8f3b05f67bd563de5e253162f528771713b65e3b0e08f6",
         "bundle/desktop/src/react/stores/channel-slice.ts": "47b59894f619ccf2665a20e1ca01524d837ab66689fea8fdd5c1e6b3be2e1a14",
         "bundle/desktop/src/react/stores/chat-find-slice.ts": "7f0a8039466c9f973e24a570f6c9611cf3fc3bf8500ca7c01e833d88b2046ea7",
@@ -3752,7 +3777,7 @@
         "bundle/desktop/src/react/ui/CardTitlebarTabs.module.css": "0067a826baeeb42c13b5cd59bcf9eab3bf9d3f847bd005f72888f84e3c75146f",
         "bundle/desktop/src/react/ui/CardTitlebarTabs.tsx": "22476f356c0e4bb65047cce7eb0fd1e039c1247ba296bfb175498fc3abee663c",
         "bundle/desktop/src/react/ui/CategoryPills.tsx": "e72944aef61ef21db5e3ae6ff00bf2bd521c21cd5b8892e5f2a760889d6b64fc",
-        "bundle/desktop/src/react/ui/Checkbox.tsx": "e274f6a765f2625e847b086ccfa39d85bb32546b267bead7375db9a391c9b694",
+        "bundle/desktop/src/react/ui/Checkbox.tsx": "2d2c30ec9997d1d5c13f6806025b7b93cbff6f9b27ce548d1d60d1422fa3ff86",
         "bundle/desktop/src/react/ui/ClassicFindBox.module.css": "811f36e1672c4707d4c8b23785bd2aa58a18913aaf50fc1a972deb93684317b6",
         "bundle/desktop/src/react/ui/ClassicFindBox.tsx": "9ec25d19658a929fe9b1b592504678e903d33863da9236ebcfe3989c3c6437c4",
         "bundle/desktop/src/react/ui/ColorSwatch.module.css": "5f131f000043a653b151ef5e9ad1ac7ace79b2d898ff4a83d195f75ba4db6216",
@@ -3763,6 +3788,7 @@
         "bundle/desktop/src/react/ui/CompactIconAction.tsx": "d555f521b2525806aeb7ebb1f5e7c13f7ae9bfaa8bd7ee5831e3f978d90892b8",
         "bundle/desktop/src/react/ui/ConfirmDialog.module.css": "a2ca77839734ffca95472cbd40d8f9aca28ed7b32a24de33e947f4af0fa82075",
         "bundle/desktop/src/react/ui/ConfirmDialog.tsx": "2b0e6e436a8e50df3768754f46f38d7955ba8c6c8d3e36fc6c582c25f9ae1558",
+        "bundle/desktop/src/react/ui/core.ts": "85841c521eaf1f118e4ad818b40b7471124a28d93fd6915e8bd9b5fa7bf011d0",
         "bundle/desktop/src/react/ui/CountBadge.module.css": "adf5d2913b1315d6fa69a21698303f2de6043c3991f7fa1a0a889f0899820012",
         "bundle/desktop/src/react/ui/CountBadge.tsx": "65f6d68f9e6ceff639534ad5d4030c567d024fc7246e9910e85e7d3f872d8f1b",
         "bundle/desktop/src/react/ui/DismissibleNotice.module.css": "53fdbd41d71ba6df5ae1c4a228b8a61080a04a70a9e22a77b9f89bbc8858eac4",
@@ -3782,7 +3808,7 @@
         "bundle/desktop/src/react/ui/frame-rate-cap.ts": "7a6589049e2dd5bbf2cbccc2e4a4ae7d2d1032479695907e435bc7c4cfd363b6",
         "bundle/desktop/src/react/ui/geometry-session.ts": "831fba434303f97008be3f94f8442cea19749d91a0ed6677ffd7e303df79e719",
         "bundle/desktop/src/react/ui/host-window-visibility.ts": "4ea9c8fe5383c4996f6b6a54bb4acc46387ad52c942f31c72d5c70d8b518bc22",
-        "bundle/desktop/src/react/ui/index.ts": "98ab00e07c737f8ae3300d0894fc3136e43dd73353273e90bda82289a3d76ec7",
+        "bundle/desktop/src/react/ui/index.ts": "7c70023b335fcab02ef950560aaa3ea07fa00bb1703ebe2beb2acee41c6f4092",
         "bundle/desktop/src/react/ui/InstalledExtensionsView.module.css": "8c5d1d7f7591a6ffaac3607b9abacc10cae79f4d0270a01a703914475da93017",
         "bundle/desktop/src/react/ui/InstalledExtensionsView.tsx": "83a431efa275eef72267132a1d3a8c937d36cf1056ad87a329e57e3f87b1d54f",
         "bundle/desktop/src/react/ui/KeyInput.module.css": "5fd6f21d33339caae162faa45a6359c26890843aa37c1d58c21e4f91664e8903",
@@ -3804,17 +3830,17 @@
         "bundle/desktop/src/react/ui/PageNavIcon.module.css": "6a4b4ee5bad460f7fa90a64155eea06548fc32394dc5efc309267d740a041040",
         "bundle/desktop/src/react/ui/PageNavIcon.tsx": "8f168704ba2743e1070962c0d94ad6bd8c59828634a1439b8d96f038486044d1",
         "bundle/desktop/src/react/ui/pixel-bloom.ts": "9e75bf6da1d8155b6f1821e4b929e57a3ad1623dea5df40ff51b3193d590e02d",
-        "bundle/desktop/src/react/ui/ProgressBar.module.css": "0f3db0cbec5e7a7b7913c93716eff523cf871705b0edbaf7f910e3df0e2d809f",
+        "bundle/desktop/src/react/ui/ProgressBar.module.css": "bee47a552d8ab49a96f240f2dbe9c68d7fe9e9164c2bf7cc49aa1f0ebb14547c",
         "bundle/desktop/src/react/ui/ProgressBar.tsx": "624f20d07099052622ab5572c69173706bc5c69a3ef02aba7b967dc80d1a053a",
-        "bundle/desktop/src/react/ui/provider-icons.ts": "a3bdc366c76a5bbaefcec9d56c61e7c327836196457f18bb694dfb92ca431600",
+        "bundle/desktop/src/react/ui/provider-icons.ts": "fe107bd0a9239f52d6a92494267d41ae26283a61f5103fcdf15998e999066fa3",
         "bundle/desktop/src/react/ui/ProviderIcon.module.css": "9003a5b1b77dca7aa23f6ef0e51b75ba5e5de4b014dd122be1b6214a86dd047b",
-        "bundle/desktop/src/react/ui/ProviderIcon.tsx": "c8c48d1221721c110b4662bd1f7517295dbb2d4d70f89cc2730f7c5ea27aec05",
+        "bundle/desktop/src/react/ui/ProviderIcon.tsx": "7e9ab46f98e9d4bde9d06ebb5b1473e4de39cf1164673965c5b351ea304eb0f1",
         "bundle/desktop/src/react/ui/ReorderList.module.css": "eab18833c8fc7eb77c9ebe9a89e1e5bd33638f0449d71ef067232337d16bf585",
         "bundle/desktop/src/react/ui/ReorderList.tsx": "64598942d70ce0514444743bd9b39fe52792a348f17c090027be979ee4d36ee7",
         "bundle/desktop/src/react/ui/RollValue.module.css": "64e3658bd189a9f47c1478917f854aa341aab5d06b518c13cf74e1fc5a723b2f",
         "bundle/desktop/src/react/ui/RollValue.tsx": "7b36dd361b51610343cd038bf288e23d7c126d0af6c5669ec49f0714950a0339",
-        "bundle/desktop/src/react/ui/SchemaSettingsForm.tsx": "cb53b5a1b74a3d6bd2abca3a370b1665979edfaf8da6a88843217c70c44161e1",
-        "bundle/desktop/src/react/ui/SearchInput.tsx": "0c160c6e9de0c2235081678023d245a1fbc7861a7689d72f505728dda8a33308",
+        "bundle/desktop/src/react/ui/SchemaSettingsForm.tsx": "35b8f8ac7a02ffc639401e6872b2d5c2e3d4f68d76e579f590a78c8b786d7077",
+        "bundle/desktop/src/react/ui/SearchInput.tsx": "5c76d14c9efb33beb76f44d41f3d212060b6a38644000600dca1e822bdd14dab",
         "bundle/desktop/src/react/ui/SourcePresence.tsx": "9e3dae3c428e92b65f535baa3089f50bf1a8ffdb8eb59eec703704f225dc3650",
         "bundle/desktop/src/react/ui/square-corners.css": "0364992e377575aa8cd99cdd01efe66e0c297c2897815584ab3f280de5e834c0",
         "bundle/desktop/src/react/ui/StatusDot.module.css": "99f5716266e8c78c9d684c83180347b8b5986dfccedcb13bcd8b6a80c13ebb89",
@@ -3911,7 +3937,7 @@
         "bundle/shared/card-presentation.ts": "213d58a54e4a50e93ea52adf5d7bf2f746fac781658ea1c1195d9264e1b827fa",
         "bundle/shared/card-renderer-state-budget.ts": "b070e6bb381e6fe594bfbbc51032d08b7f541978dc033f23c2600157cfd00e1f",
         "bundle/shared/card-state-sync-wire.ts": "dd8996666e2e449144ed2b9a24339fedcd646235d59c95cb28801818110e52e1",
-        "bundle/shared/casual-grouping.ts": "2037816468bae047797777aca98b4b9fd14d416db35da298106f3b0da7898db3",
+        "bundle/shared/casual-grouping.ts": "7894b383e1db39ce36d19ba41a0b78ca59500c2585f1b029788d9c1109023a16",
         "bundle/shared/chalkboard-layout.ts": "6732328e6fbf8a08c58bcfe5a2538962319170f8e39e79447b6173dfcad37237",
         "bundle/shared/chalkboard-layout/card-restore-placement.ts": "1bcd70375d01c8e6128425918928882371447b81bff83bfd2a901ad430dc657f",
         "bundle/shared/chalkboard-layout/card-title-source.ts": "6b2bbfa75ada2000426a561dcf8a68662991cd7ef7ce1aa6dc14639a599776a9",
@@ -3932,7 +3958,7 @@
         "bundle/shared/contract-versions.ts": "308039f62bfbcb712ab52dd400fec761ee911f5f01af5f9dbd048d32b8fcb6fe",
         "bundle/shared/device-approval-request-type.ts": "b7cd5d3886647ecbc722ff923f2bfb22f4d88eaeb317fc9a9c7035d46ec2e906",
         "bundle/shared/error-bus.ts": "859a3de702877b47c75366dbaf2b95716c1fae0aaa3de55d4dd0709e16076288",
-        "bundle/shared/error-user-messages.ts": "5d003b5a5050809e1834d25ad3b06d73f04dc3236f5f98d019d9f2d93c74d00f",
+        "bundle/shared/error-user-messages.ts": "c1f6e1d53c23c1e17d9d26f288188331d4dc6fb5686529fac5c721cf37aa6acc",
         "bundle/shared/errors.ts": "cd9e8dc4f24ff9a2d0e8422b667157acb18f4b23a876171268b640fe0178551f",
         "bundle/shared/exit-device-id.ts": "34db703cb07c3cc079b5a8f27e4b8b9ebe6d51a471c9edf09f8e23727069b634",
         "bundle/shared/image-mime.ts": "44e02e44a4e7fc5ace8d622d64dd7ca2c5137c0711acdcf955de1ca12737e208",
@@ -3948,7 +3974,7 @@
         "bundle/shared/preview/view-action-contract.ts": "3eecad463727e787e2585d8da4fe0d11df35091c3d8cede80f954b151f2664c4",
         "bundle/shared/remote-session-cache-policy.ts": "125ff5a16abd307044d0e896b648664608e51bb6ffb0510cef22f8219662ac8d",
         "bundle/shared/session-background-task.ts": "ac692f04427b00cd87c806f6f7695d7a83ead92bb7e9d8dfac59405171dc187b",
-        "bundle/shared/session-namespace.ts": "a9826cc7c41cf9d5c082bde3a2a5565abfd833fecfeddd486df275b9d56ed276",
+        "bundle/shared/session-namespace.ts": "a14b5c1a9b4b3ba3e6214d338373ddff2ab1daacab0d664b7a167033d295d12d",
         "bundle/shared/sidebar-ui-state.ts": "955b44b68a5c87fb72af1190a8318265a355965403581df09a077170daa67598",
         "bundle/shared/studio-access-contract.ts": "1192fe11c56f5339411a35836bfe54a78e1b2ec8e265fc1ed7de2edb47fbd005",
         "bundle/shared/sub-conversation.ts": "a3236a7ad85778cb920e113cca506bc7d6e88a49e8502239968e0032fc29d13f",
@@ -4112,7 +4138,7 @@
         "shared/app-theme-capabilities.ts": "2af05860cd3fc528f9a2105584d8e3bd81b0893ece1be1a5e630585734c858c7",
         "shared/app-tool-exposure.ts": "4d0288db8fd969c5c0b4de612d54d1498a1767495247e60c088f2d9194a27c9e",
         "shared/app-ui-capabilities.ts": "9e15af6338c7b5d6029fa624d008f9f68f79c03fb1e5796fb73b12af69b7de68",
-        "shared/audio-contract.ts": "b3dbd9172d6cc4bcecb4bb83532fa7ee7f48cd58a71f38e1b67f7f9584d33e80",
+        "shared/audio-contract.ts": "127acbef79013650a9399e3320e81490ea71fc3a2e2425bbeeb9821a94f0299c",
         "shared/audio-generation-info.ts": "ddcc3001573ac8eafd112431ef875861506a65cad15b8bce087b8e69945080c8",
         "shared/card-kernel.ts": "6a17edf70a405bd9ce98708a71ce9a1f32d34b20a6c04ccd9550ee45034b4210",
         "shared/card-renderer-state-budget.ts": "b070e6bb381e6fe594bfbbc51032d08b7f541978dc033f23c2600157cfd00e1f",
