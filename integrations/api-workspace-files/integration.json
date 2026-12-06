@@ -1,0 +1,18 @@
+{
+  "package": "@deepseek-ai/dsh-api-workspace-files",
+  "upstreamDir": "packages/api/workspace-files",
+  "halves": {
+    "client": false,
+    "server": {
+      "entry": "src/index.ts",
+      "out": "lib/index.js"
+    }
+  },
+  "files": [
+    {
+      "path": "src/desktop-files.ts",
+      "upstreamSha256": "2d24ce1a389cb6ea53559b94e3da37b2c343e24c3c7b904d7e06765b40e75979",
+      "deltaSha256": "d30e3e58a848c58ba5c552997820574dbe493e9a1878d2e8b7bf36eeaa6a115e"
+    }
+  ]
+}
