@@ -78,6 +78,7 @@ overrides:
 
   # 按需安装的包
   # >>> excluded-on-demand
+  "@deepseek-ai/dsh-client-ui-environment": "-"
   "@deepseek-ai/dsh-client-ui-connectors": "-"
   "@deepseek-ai/dsh-cua-bundle": "-"
   "@deepseek-ai/dsh-cua-mcp": "-"
@@ -97,6 +98,7 @@ overrides:
   "@deepseek-ai/dsh-experimental-voice-input-bundle": "-"
   "@deepseek-ai/dsh-office-frame-forwarding-bundle": "-"
   "@deepseek-ai/dsh-read-aloud-bundle": "-"
+  "@deepseek-ai/dsh-session-auto-resume": "-"
   "@deepseek-ai/dsh-timeline": "-"
   # <<< excluded-on-demand
 

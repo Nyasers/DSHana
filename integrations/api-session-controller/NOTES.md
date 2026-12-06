@@ -1,13 +1,16 @@
 # api-session-controller
 
-## 不端出 OS 关联的「打开方式」
+## 不端出 OS 关联的「打开方式」（本覆盖点已随上游移除）
 
-`workspacePathApplications` 恒返回空表。那样应用会把工作区状态与索引写进 `~`，而受管运行时把 `~`
-换成了宿主分配的 `.runtime-tmp`。
+上游 0.2.3-alpha.4 把桌面侧文件操作整体搬到 `packages/api/workspace-files` 的 `DesktopFiles`
+（`canOpen` / `hostDesktop` / `open` / `reveal` / `applications`），`session-controller` 里的
+`workspacePathApplications`、`canOpenWorkspacePath`、`workspaceDesktop` 一并删除，`nativeOpen`
+配置也改到该插件上。于是本集成不再覆盖 `src/index.ts`（与上游逐字相同，留着只是每次跟进都要
+再解一遍冲突）。
 
-空表的效果：文件控件只留「显示文件位置」（`OpenTargetButton` 的 footer 项，client 硬编码，不经过本
-接口），而目录控件走的是 catalog（另一条路），不受影响。`openWorkspacePath`（reveal 与显式打开走
-它）不动。
+原意还在：应用会把工作区状态与索引写进 `~`，而受管运行时把 `~` 换成了宿主分配的 `.runtime-tmp`。
+要恢复这层防护，得对 `api/workspace-files` 的 `DesktopFiles.applications()` 单开一份 overlay 返回空表；
+`nativeOpen: false` 不等价，它连 reveal 与显式打开一起关掉。这一步未做，等定。
 
 ## 调用方自带的模型选择
 

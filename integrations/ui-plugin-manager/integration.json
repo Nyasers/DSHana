@@ -9,7 +9,7 @@
     },
     {
       "path": "src/client/PluginManagerPage.module.css",
-      "upstreamSha256": "ad090b9ea1d5a118f79b80402f1079d9aad3471f33e49da31763e21d2996e823",
+      "upstreamSha256": "9f3d48ae0a6830cbc6bc83773e3f74a8e28cce4c4512ed18c83be407c8d1fa0f",
       "deltaSha256": "53a744d39a53c1c5113a1963b9b52b67552bc5bf16aacbe9cd0c24ec7e421612"
     }
   ]
