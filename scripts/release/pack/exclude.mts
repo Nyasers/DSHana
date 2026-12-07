@@ -34,7 +34,7 @@ import { parse as parseYaml } from "yaml";
 import { ROOT } from "../../shared/paths.mts";
 import { cordisPkgDirs, cordisPkgFullName } from "../../shared/version.mts";
 
-/** 保留的表层：只有共享底座（上游那 12 个可选 bundle 已改成按需，见 on-demand.mts）。 */
+/** 保留的表层：只有共享底座（上游的可选 bundle 已改成按需，见 on-demand.mts）。 */
 export function keptBundles(): string[] {
   return ["@deepseek-ai/dsh-base"];
 }
