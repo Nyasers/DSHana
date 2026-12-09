@@ -99,7 +99,7 @@ jobs:
       # 显式装 pnpm（读 package.json packageManager 钉版本），不依赖 runner 预装 corepack
       - uses: pnpm/action-setup@v6.1.1
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -163,7 +163,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6.1.1
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
