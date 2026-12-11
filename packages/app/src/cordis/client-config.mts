@@ -41,6 +41,9 @@ import valueParser from "postcss-value-parser";
 
 import { minifyCss } from "../../../../scripts/build/minify-assets.mts";
 
+/** 仓库包版本：浏览器产物里 `process.env.DSH_CLIENT_VERSION` 的取值。 */
+const CLIENT_BUILD_VERSION = JSON.parse(readFileSync(new URL("../../../../package.json", import.meta.url), "utf8")).version as string;
+
 /** client 半入口解析：调用方给了具体文件就用它；否则 client.ts 优先，退到 client.js。
  * 产物名始终是 client.js（__ModuleLoader__ 按包名注册的那个文件）。 */
 function clientEntry(pkgDir, entry) {
@@ -391,6 +394,10 @@ export async function buildClientBundle({ id, pkgDir, outDir, externals = ["reac
   const envDefines = {
     "process.env": "{}",
     "process.env.NODE_ENV": JSON.stringify("production"),
+    // 官方链由 scripts/client-build-environment.ts 注入仓库版本，本链没有那一层：不给值
+    // 时 `process.env.DSH_CLIENT_VERSION` 落在空对象上恒 undefined，读它的行整行消失
+    // （设置页「版本与更新」只剩标题就是这个）。取值与官方同一个事实源：仓库 package.json。
+    "process.env.DSH_CLIENT_VERSION": JSON.stringify(CLIENT_BUILD_VERSION),
   };
   // 本次构建生成的全部 class 名（→ 源文件）：构建期的类名唯一性闸读它。
   const cssClasses: CssClassRecord[] = [];

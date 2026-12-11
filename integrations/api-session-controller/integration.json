@@ -10,18 +10,13 @@
   },
   "files": [
     {
-      "path": "src/index.ts",
-      "upstreamSha256": "0d60522a579aae453bd84e9cfb7cd63eb0b9a2af35385a6203fc0aba9d396af2",
-      "deltaSha256": "7fa8bff99e627c5e039027bde64924c335043ac939263c6474f8a5929d1b1874"
-    },
-    {
       "path": "src/types.ts",
-      "upstreamSha256": "e085ed709671c6a09f0d406dd42db8533a8ee9b57674e1045242e20fa4dc4077",
+      "upstreamSha256": "1c787a542cacb733c2986d9bc2f95a2bc01f098fa27391b1149d2785b8f9920b",
       "deltaSha256": "1973509a4425bed14cf68df5ee581b17b4b71219ad5a39f621c5e712716372c0"
     },
     {
       "path": "src/commands.ts",
-      "upstreamSha256": "360cd718c179f2bd7d60b9d77edfe4840cd15d39c0129134b131e5e70c80f74d",
+      "upstreamSha256": "3259ab37f83baec4d8f78281126bf916bae6646b45a972da9afa379e8abbac18",
       "deltaSha256": "4000acb0c39e827836f76cdf94f1cf22c92663d09f50743ad67ea16645f3d308"
     }
   ],

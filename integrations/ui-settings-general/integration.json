@@ -14,7 +14,7 @@
     },
     {
       "path": "src/client/locales.ts",
-      "upstreamSha256": "fbdcbc4953257c46fe2d3d14ebfa39bb8804e977a9b696651739c51f73cc6684",
+      "upstreamSha256": "94468cdbc5d931f405b85d5e224c41fa3eef88c910eb2660ce821464efdf2528",
       "deltaSha256": "a51615937a300d091e096210e18e9dd5e9c47d32ecef36b60d3cfd466a7b45d3"
     }
   ]
