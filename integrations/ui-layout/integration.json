@@ -4,7 +4,7 @@
   "files": [
     {
       "path": "src/client/AppFrame.tsx",
-      "upstreamSha256": "404e940ed1477c895b8f0ba946fa089148f73e79e114956512cf35912d04388c",
+      "upstreamSha256": "9376bd55ebbffd4f14043ca819a3a7006e627f8119454353017c4f68119f4610",
       "deltaSha256": "ab931c5071ddeb8bc0ff40897c95dc927392ea385fdb7a17de920abfe0004101"
     },
     {
