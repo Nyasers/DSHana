@@ -418,6 +418,14 @@
     - id: ui-settings-general
       name: '@deepseek-ai/dsh-client-ui-settings-general'
 
+    # 设备目录面（device-hub / ui-device-info）：上游 0.3.0 新加的宿主设备目录与浏览器设备信息读取。
+    # 本形态是单机桌面，登录只经宿主 token，没有多设备目录要管；包也不在交付面里，故注释掉供上游对账：
+    # - id: device-hub
+    #   name: '@deepseek-ai/dsh-device-hub'
+    #
+    # - id: ui-device-info
+    #   name: '@deepseek-ai/dsh-client-ui-device-info'
+
     # 远控面（remote-connection）：上游 0.2.3 新加的客户端面，本形态没有远端宿主可连，
     # 包也不在交付面里，故注释掉供上游对账：
     # - id: remote-connection
@@ -595,6 +603,14 @@
     # 注释保留供上游对账：
     # - id: ui-settings-session-log
     #   name: '@deepseek-ai/dsh-client-ui-settings-session-log'
+
+    # DeepSeek chat import: 上游 0.3.0 起的 Chat 模式入口（owner-only 上传路由 + 常规设置里的导入行）。
+    # 本形态的推理走宿主 @dshana/dsh-provider，不连官方对话服务；包也不在交付面里。
+    # 要不要跟 Chat 模式（连同 presets/chat.patch.yml）是产品取舍，留待决定，先注释保留供上游对账：
+    # - id: deepseek-chat-import
+    #   name: '@deepseek-ai/dsh-deepseek-chat-import'
+    #   config:
+    #     stagingDirectory: !!js dshHomePath('cache', 'deepseek-chat-import')
 
     # The official settings pages: one companion package per host-plane
     # namespace, each registering its page into the Plugins page while the
