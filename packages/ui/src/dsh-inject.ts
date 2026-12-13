@@ -44,6 +44,10 @@ export function mapRuntimeUrl(input, privateBase, pageOrigin) {
   if (url.origin !== pageOrigin && url.origin !== DSH_INTERNAL_ORIGIN) {
     throw new Error("DSH transport rejected external origin " + url.origin);
   }
+  // 已经在中继前缀下的地址原样返回。DSH 侧代码用 `document.baseURI`（注入后就是中继前缀）拼绝对地址，
+  // 拼出来已经带着 `/_hana/<key>/`；再挂一层会生成双份前缀，DSH 收到 `/api/apps/dshana/routes/...`
+  // 开头的路径只能 404——chat-import 的上传就是这么挂的。
+  if (url.pathname.startsWith(privateBase.pathname) || RELAY_PATH_RE.test(url.pathname)) return url;
   return new URL(url.pathname.replace(/^\//, "") + url.search, privateBase);
 }
 
@@ -83,16 +87,21 @@ export function loadRuntimeBundle(privateBase, pageOrigin = window.location.orig
 // 逐个包打补丁（client-hmr 与 ui-open-in-app）的成本随 DSH 版本线性涨。这里改成**一处接管**：
 // 直接包住本页的请求原语，规则只有一条。
 //
-// 判定规则（必须可判定，所以只用两个条件）：
-//   仅当 URL 的 origin 是当前文档（或 dsh.internal）**且** pathname 不在宿主前缀白名单下时，
-//   才把 pathname + search 挂到中继前缀（privateBase）下；其它一律原样放行。
+// 判定规则（必须可判定，所以只用三个条件）：
+//   仅当 URL 的 origin 是当前文档（或 dsh.internal）**且** pathname 既不在宿主前缀白名单下、
+//   也不已经挂在中继前缀下时，才把 pathname + search 挂到中继前缀（privateBase）下；其它一律原样放行。
 //   白名单只有一条 `/api/apps/`：App surface 对宿主的一切访问都绑在 `/api/apps/<appId>/...`
-//   （SDK 的 hana.api.fetch 也走它），而中继自己就住在
-//   `/api/apps/<id>/routes/_runtime/<rid>/_surface/<票>/` 下，天然放行（也顺便防了二次重写）。
+//   （SDK 的 hana.api.fetch 也走它）。
+//   "已在中继前缀下"那一条是 404 的修复：注入页的 `document.baseURI` 就是中继前缀，
+//   DSH 侧代码用相对地址拼出来的 URL 已经带着 `/_hana/<key>/`，再挂一次会拼出双份前缀——
+//   chat-import 的上传就是这样把 `/api/apps/dshana/routes/_runtime/…` 当成 DSH 路径发出去、拿 404 的。
 //   外部 origin 既不重写也不报错——原生语义照旧；只有 opt-in 的 transport 才该抛。
 
 /** 宿主侧路径前缀：这些前缀下的请求归宿主，不重写。 */
 export const HOST_PATH_PREFIXES = ["/api/apps/"];
+
+/** 中继前缀的固定段：`/_hana/<bridgeKey>/`。命中就说明这个 URL 已经映射过了。 */
+const RELAY_PATH_RE = /^\/_hana\/[^/]+\//;
 
 /**
  * 只接管这几个 scheme。其余（blob: / filesystem: / data: / about: / 扩展协议）一律按原生放行：
@@ -123,6 +132,9 @@ export function resolveRelayUrl(
   const samePage = url.origin.replace(/^ws/, "http") === pageOrigin.replace(/^ws/, "http");
   if (!samePage && url.origin !== DSH_INTERNAL_ORIGIN) return null;
   if (hostPrefixes.some((prefix) => url.pathname.startsWith(prefix))) return null;
+  // 已经映射过的地址原样放行（见文件头第三条判定）：再挂一层就是双份前缀。
+  if (privateBase && url.pathname.startsWith(privateBase.pathname)) return null;
+  if (RELAY_PATH_RE.test(url.pathname)) return null;
   return new URL(url.pathname.replace(/^\//, "") + url.search + url.hash, privateBase);
 }
 
