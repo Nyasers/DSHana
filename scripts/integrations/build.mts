@@ -416,11 +416,15 @@ export async function buildIntegrations(integrations, { tag, mirrorDir = MIRROR,
         return new Set([...words.platform, ...words.preloaded, ...declared]);
       })();
       if (tableWords !== null) {
+        // 模块表把 `<包>/client` 认作 `<包>` 的入口（client-modules 的 resolveModuleId 就剥这一层），
+        // 所以问表时也要剥：0.3.0 起上游源码统一改用子路径导入，不剥会整片误判成悬空。
+        const answerable = (s: string): boolean =>
+          tableWords.has(s) || tableWords.has(s.replace(/\/client$/, ""));
         // 只拿「确实是源码里导入过的词」来问：压缩后 `e("hidden")` / `e("copied")` 这类
         // 同名调用的字符串字面会被 extractRequires 误认成 require（上游 lint 文案就是这么进
         // 产物的），拿它们去问模块表只会得到假阳。代价是：若某个真外部词同时不是源码导入，
         // 这里看不见它（那种情况下上面的 dangling 闸也看不见，而两闸合起来覆盖已足够）。
-        const unanswerable = produced.filter((s) => imported.has(s) && !tableWords.has(s));
+        const unanswerable = produced.filter((s) => imported.has(s) && !answerable(s));
         if (unanswerable.length) {
           throw new Error(
             `integration ${short}: 产物 require 了模块表答不上的词 ${unanswerable.join(", ")} —— ` +

@@ -176,6 +176,10 @@ export const TOKEN_MAP: ReadonlyArray<AdapterRule> = [
   // border-selected：选中态描边（上游两套主题同一支 bluish-400）。"选中"在本站就是品牌色那条边，
   // 与 ghost-active-border / settings-card-stroke 同属语义明确的线 → --accent。
   ["--dsw-alias-border-selected", "--accent"],
+  // 外观选择卡（ui-theme 的 AppearanceRow）3 选中态：填色上游就指到 button-ghost-active-fill
+  // （本表接 --bg-card），描边同属“选中”语义 → --accent，与 border-selected 同一个判法。
+  ["--dsw-alias-appearance-selected-fill", "--bg-card"],
+  ["--dsw-alias-appearance-selected-border", "--accent"],
   ["--dsw-alias-bg-layer-4", "--bg-card"],
   ["--dsw-alias-bg-skeleton", { of: "--bg", shift: 8 }],
   ["--dsw-alias-bg-mask-photo", "--overlay-strong"],
@@ -351,6 +355,10 @@ export const PASSTHROUGH: ReadonlyArray<{ match: RegExp; why: string }> = [
   {
     match: /^--dsw-alias-card-tile-fill$/,
     why: "卡片内的瓦片用一层中性白（浅 50% / 深 5%）：它是一个**半透明叠加**，不是层次位——靠上游自己的明暗两套 alpha 随着底算，接偏移会把它变成实色、跟卡片底贴死。",
+  },
+  {
+    match: /^--dsw-alias-bg-presentation-stage$/,
+    why: "演示舞台底：上游两套主题都指到 neutral-1000（近黑），它要的是“与页面无关的暗场”。接 --bg 会在浅色主题被改亮、舞台不再是舞台；宿主的遮罩变量是半透明的，也不是这个语义位。",
   },
   {
     match: /^--dsw-specific-file-upload-track$/,

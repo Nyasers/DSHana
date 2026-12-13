@@ -50,6 +50,9 @@ const IGNORED_UPSTREAM_FILES: (string | RegExp)[] = [
   // 上游 0.2.2-alpha.2 起随包发六种新语言；本包只交付中英两份（我们改过文案的那两份，
   // 已在 provenance 里），其余语言在 DSH 里回退 en，属交付范围选择而非漏搬。
   /^locale\/(?:startup\/)?(?:de|es|fr|ja|pt|ru)\.json$/,
+  // 上游 0.3.0-rc.1 新增的 Chat 预置：它给 deepseek-chat-import 的 Chat 模式用，
+  // 本层不交付该包，这个预置也就没有落点，属交付范围选择而非漏搬。
+  "presets/chat.patch.yml",
 ];
 
 /** 只做行级解析所需的 !!js 标签（值是一段 JS 表达式，原样保留）。 */
