@@ -1295,15 +1295,6 @@
       "@deepseek-ai/dsh-client-ui-read-aloud/client": [
         "../vendor/deepseek-harness/packages/experimental/client-ui-read-aloud/src/client/index.ts"
       ],
-      "@deepseek-ai/dsh-client-ui-rewind": [
-        "../vendor/deepseek-harness/packages/experimental/client-ui-rewind/src/index.ts"
-      ],
-      "@deepseek-ai/dsh-client-ui-rewind/client": [
-        "../vendor/deepseek-harness/packages/experimental/client-ui-rewind/src/client/index.ts"
-      ],
-      "@deepseek-ai/dsh-client-ui-rewind/types": [
-        "../vendor/deepseek-harness/packages/experimental/client-ui-rewind/src/types.ts"
-      ],
       "@deepseek-ai/dsh-client-ui-sidechat": [
         "../vendor/deepseek-harness/packages/experimental/client-ui-sidechat/src/index.ts"
       ],

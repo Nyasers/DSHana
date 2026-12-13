@@ -497,7 +497,8 @@
     # 添加菜单里开一个创建模式（后台起 Creator 生成插件并装进 profile），后者是
     # 回答下方那张推荐卡与设置页的「个性化推荐」开关（开关就是 action-cards 的
     # enabled 字段）。两者都会改 profile，且要回答「谁来批准插件生成」；这里连
-    # action-cards 插槽一并关掉，因为交付面里只剩它一家贡献者。
+    # action-cards 插槽一并关掉，因为交付面里只剩它一家贡献者；六个包一并不进
+    # dependencies（装了也没行挂）。
     # - id: action-cards
     #   name: '@deepseek-ai/dsh-action-cards'
     # - id: client-ui-action-cards
@@ -510,7 +511,6 @@
     #   name: '@deepseek-ai/dsh-plugin-recommendations'
     # - id: client-ui-plugin-recommendations
     #   name: '@deepseek-ai/dsh-client-ui-plugin-recommendations'
-
 
     - id: ui-workspace
       name: '@deepseek-ai/dsh-client-ui-workspace'
