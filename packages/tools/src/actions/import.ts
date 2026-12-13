@@ -3,20 +3,24 @@
 //
 // packages/tools/src/actions/import.ts — dshana import：把官网导出的 deepseek_data-*.zip 送进受管 runtime
 //
-// 为什么不经浏览器：壳页到 DSH 的那条 relay 只支持不带请求体的请求（GET 与 WS 都行；带 body 的 POST
-// 在 1 MB 就 502、146 MB 直接 404，宿主日志里 slow-request 记的是
-// `POST /api/apps/:appId/routes/_runtime/:runtimeId/* → 404`）。所以由 App 进程读本地文件，经
-// `ctx.runtime.fetch(runtimeId, …)` 让宿主代发到 DSH 的导入路由——这是内部通道，不经过浏览器
-// relay，也就没有那条 body 限制。
+// 为什么不让宿主代传 body：宿主的两道门都过不去一个导出包——`/_control` 的控制面 body 上限
+// 256 KB（packages/host/src/bridge.ts 的 CONTROL_BODY_MAX_BYTES），`ctx.network.fetch` 走 RPC、
+// 一条消息上限 32 MiB（`App RPC message exceeds the 32 MiB limit`），而壳页那条 relay 更早就把
+// 带 body 的 POST 拒了（1 MB 502、146 MB 404）。所以换一种交法：App 把压缩包拷进 DSH 的 staging
+// 目录（`<DSH_HOME>/cache/deepseek-chat-import`，与组合层 cordis.patch.yml 里那条配置同一个位置），
+// 再 POST 一个只含路径的 JSON 到 `/api/deepseek-chat-import/from-path`（overlay 新增的 route，见
+// integrations/deepseek-chat-import）。DSH 自己 open 那个文件，字节一步不过网络。
 //
 // 落点与 get 一致：App 侧不直接访问 DSH HTTP，凭据只存在于 runtime 进程内（见 packages/runtime/
-// src/controller.ts 的说明）。导入本身由 DSH 的 deepseek-chat-import 插件完成：它把压缩包写进
-// stagingDirectory、按 chat_session_index.json 取最近的会话、逐个还原成工作区里的会话。
-import { readFileSync, statSync } from "node:fs";
-import { basename } from "node:path";
+// src/controller.ts 的说明）。导入本身由 DSH 的 deepseek-chat-import 插件完成：它按
+// chat_session_index.json 取最近的会话、逐个还原成工作区里的会话。
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFile, mkdir } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { z } from "zod";
 import { ensureManagedRuntime, bridgeAccess } from "@dshana/runtime/managed-runtime.ts";
-import { rpcViaControl } from "@dshana/runtime/controller.ts";
+import { appDataDir } from "@dshana/runtime/app-runtime.ts";
+import { PRIVATE_HOME_NAME } from "@dshana/runtime/data-source.ts";
 import { timeout } from "../shared/fields.ts";
 import type { ToolCtx } from "@dshana/shared/host.ts";
 import type { ToolInputBase } from "../shared/types.ts";
@@ -32,8 +36,11 @@ export const fields = {
   timeout,
 };
 
-/** 导入路由（DSH 侧 deepseek-chat-import 注册的精确路由）。 */
-const ARCHIVE_PATH = "/api/deepseek-chat-import/archive";
+/** 导入路由（overlay 在 DSH 侧注册：导入已经在 staging 目录里的压缩包）。 */
+const FROM_PATH = "/api/deepseek-chat-import/from-path";
+
+/** 导入状态路由（同一份 overlay：DSH 自己能汇报上一次现在的进度与结果）。 */
+export const STATUS_PATH = "/api/deepseek-chat-import/status";
 
 /** 一条 NDJSON 应答行。 */
 type AnswerLine =
@@ -61,12 +68,26 @@ export function parseAnswer(text: string): { outcome: any; progress: { done: num
   return { outcome, progress };
 }
 
-/** 取第一个工作区的 id（没传 workspaceId 时的回落）。 */
-async function firstWorkspaceId(ctx: ToolCtx): Promise<string> {
-  const value: any = await rpcViaControl(ctx, { method: "workspace/list", payload: {}, timeoutMs: 30000 });
-  const items: any[] = value && Array.isArray(value.items) ? value.items : [];
-  const id = items.map((it) => it && (it.id ?? it.workspaceId)).find((v) => typeof v === "string" && v.length > 0);
-  if (typeof id !== "string") throw new Error("读不到工作区清单：请显式传 workspaceId");
+/**
+ * 取第一个工作区的 id（没传 workspaceId 时的回落）。
+ *
+ * 上游的 workspace 只有流方法 `@Remote({ mode: 'stream' })`（packages/api/workspace-controller），
+ * 一元 RPC 打不到它，所以这里读它的持久化表 `<DSH_HOME>/storages/workspace.json`：
+ * `global.workspaceIds` 是注册顺序，第一个即首建工作区。结构变了就退回「请显式传 workspaceId」。
+ * @param dshHome - 当前数据源的 DSH_HOME。
+ * @returns 第一个工作区 id。
+ */
+function firstWorkspaceId(dshHome: string): string {
+  const file = join(dshHome, "storages", "workspace.json");
+  let parsed: any;
+  try {
+    parsed = JSON.parse(readFileSync(file, "utf8"));
+  } catch (e) {
+    throw new Error("读不到工作区清单（" + file + "）：请显式传 workspaceId");
+  }
+  const ids: unknown = parsed?.global?.workspaceIds;
+  const id = Array.isArray(ids) ? ids.find((v) => typeof v === "string" && v.length > 0) : undefined;
+  if (typeof id !== "string") throw new Error("工作区清单里没有 id：请显式传 workspaceId");
   return id;
 }
 
@@ -85,7 +106,41 @@ function describe(outcome: any, progress: { done: number; total: number } | null
   return "导入失败：" + String(error.reason ?? "unknown") + (error.message ? "（" + error.message + "）" : "");
 }
 
-/** 动作入口：读本地 zip → 经宿主代发到 DSH 导入路由 → 折出结果。 */
+/** 后台导入的状态文件（App 数据目录下，import-status 读它）。 */
+export const STATUS_FILE = ".import-status.json";
+
+/** 一次导入的状态快照。 */
+export interface ImportStatus {
+  /** 开始时间（ISO）。 */
+  readonly at: string;
+  /** `running` 未出结果；`ok` 与 `failed` 是终态。 */
+  readonly state: "running" | "ok" | "failed";
+  /** 一句话结果（与工具返回值同一口径）。 */
+  readonly text: string;
+  readonly zipPath: string;
+  readonly workspaceId: string;
+  readonly bytes: number;
+  /** 最后一条 progress 行（导入器每写一个会话报一次）。 */
+  readonly progress?: { done: number; total: number } | null;
+}
+
+/** 写状态文件（失败不抛：它只服务于回查）。 */
+function writeStatus(dataDir: string, status: ImportStatus): void {
+  try {
+    writeFileSync(join(dataDir, STATUS_FILE), JSON.stringify(status, null, 2), "utf8");
+  } catch { /* 状态文件写不进去时，工具返回值与日志仍是凭据 */ }
+}
+
+/** 读上一次导入的状态（没跑过返回 null）。 */
+export function readStatus(dataDir: string): ImportStatus | null {
+  try {
+    return JSON.parse(readFileSync(join(dataDir, STATUS_FILE), "utf8")) as ImportStatus;
+  } catch {
+    return null;
+  }
+}
+
+/** 动作入口：拷包进 staging → POST 路径给 DSH → 折出结果。 */
 export async function run(input: ToolInputBase, ctx: ToolCtx): Promise<ToolResult> {
   const zipPath = String((input as any).zipPath || "");
   if (!zipPath) {
@@ -108,14 +163,16 @@ export async function run(input: ToolInputBase, ctx: ToolCtx): Promise<ToolResul
     const text = "受管 runtime 未就绪：先启动 dshana 再导入。";
     return { ok: false, error: text, content: [{ type: "text", text }] };
   }
-  if (!ctx || !ctx.runtime || typeof ctx.runtime.fetch !== "function") {
-    const text = "宿主不支持 ctx.runtime.fetch（需要 Hana 0.944+），无法代发导入请求。";
+
+  const dataDir = appDataDir();
+  if (!dataDir) {
+    const text = "取不到 App 数据目录：无法准备导入用的暂存位置。";
     return { ok: false, error: text, content: [{ type: "text", text }] };
   }
 
   let workspaceId = (input as any).workspaceId ? String((input as any).workspaceId) : "";
   try {
-    if (!workspaceId) workspaceId = await firstWorkspaceId(ctx);
+    if (!workspaceId) workspaceId = firstWorkspaceId(join(dataDir, PRIVATE_HOME_NAME));
   } catch (e) {
     const text = "解析目标工作区失败：" + ((e as any)?.message || e);
     return { ok: false, error: text, content: [{ type: "text", text }] };
@@ -123,34 +180,66 @@ export async function run(input: ToolInputBase, ctx: ToolCtx): Promise<ToolResul
 
   const timeoutSec = Number((input as any).timeout);
   const timeoutMs = timeoutSec > 0 ? Math.round(timeoutSec * 1000) : 30 * 60 * 1000;
-  const url = ARCHIVE_PATH + "?workspaceId=" + encodeURIComponent(workspaceId);
+  const url = access.base + FROM_PATH;
 
-  let response: Response;
-  try {
-    response = await ctx.runtime.fetch(access.runtimeId, url, {
-      method: "POST",
-      headers: { "content-type": "application/octet-stream" },
-      body: readFileSync(zipPath),
-      timeoutMs,
-    });
-  } catch (e) {
-    const text = "导入请求失败（" + basename(zipPath) + "，" + Math.round(size / 1048576) + " MB）：" +
-      ((e as any)?.message || e);
+  if (!ctx || !ctx.network || typeof ctx.network.fetch !== "function") {
+    const text = "宿主没有提供 ctx.network.fetch：无法经受控网络触发导入。";
     return { ok: false, error: text, content: [{ type: "text", text }] };
   }
 
-  const text = await response.text().catch(() => "");
-  const { outcome, progress } = parseAnswer(text);
-  if (!response.ok && outcome === undefined) {
-    const failure = "导入路由返回 HTTP " + response.status + "：" + (text.slice(0, 200) || "（空应答）");
-    return { ok: false, error: failure, content: [{ type: "text", text: failure }] };
-  }
-  const summaryText = describe(outcome, progress);
-  const ok = Boolean(outcome && outcome.ok === true);
+  // 暂存位置与组合层 cordis.patch.yml 里 deepseek-chat-import 的 stagingDirectory 同一个：
+  // DSH 只接受该目录内的路径（overlay 的 openStaged 会校验），这里写入的文件由它读完后删除。
+  const staging = join(dataDir, PRIVATE_HOME_NAME, "cache", "deepseek-chat-import");
+  const staged = join(staging, "import-" + Date.now().toString(36) + "-" + Math.random().toString(16).slice(2, 10) + ".zip");
+
+  const started: ImportStatus = { at: new Date().toISOString(), state: "running", text: "导入已开始。", zipPath, workspaceId, bytes: size, progress: null };
+  writeStatus(dataDir, started);
+
+  // 宿主工具通道 30 秒就掐（RPC callback.tools.execute timed out after 30000ms），而拷一个 146 MB 的包
+  // （杀软扫描写入）加解索引与写上千个会话要几分钟，所以这里全不等：拷贝与请求都在后台跑完，
+  // 结果落进状态文件。
+  void (async () => {
+    try {
+      // 异步拷贝：async 函数体会把第一个 await 之前的同步代码跑完才让出，用 copyFileSync 就等于
+      // 把 146 MB 的写盘（带杀软扫描）仍留在工具调用里。
+      await mkdir(staging, { recursive: true });
+      await copyFile(zipPath, staged);
+    } catch (e) {
+      writeStatus(dataDir, { ...started, state: "failed", text: "无法把压缩包暂存到 " + staging + "：" + ((e as any)?.message || e) });
+      return;
+    }
+    try {
+      // 走 ctx.network.fetch 而不是裸 fetch：App 进程开了 permission model，裸 fetch 与 node:http 都在
+      // 连接层被拒（ERR_ACCESS_DENIED），只有宿主这道门能用；host 与 method 已在 manifest.network 声明。
+      // body 只含路径，不受 32 MiB 的 RPC 消息上限约束。DSH 收到就回 202，导入在它自己的进程里跑完，
+      // 不随这条请求的生灭（因此工具返回后它也不会被掐）。
+      const response = await ctx.network.fetch(url, {
+        method: "POST",
+        headers: { ...(access.headers as Record<string, string>), "content-type": "application/json" },
+        body: JSON.stringify({ workspaceId, path: staged }),
+        timeoutMs,
+      } as any);
+      const body = await response.text().catch(() => "");
+      if (response.status === 202) {
+        writeStatus(dataDir, { ...started, text: "导入已交给 DSH，正在写会话。" });
+        return;
+      }
+      const { outcome, progress } = parseAnswer(body);
+      const text = describe(outcome, progress);
+      writeStatus(dataDir, { ...started, state: "failed", text, progress });
+    } catch (e) {
+      const cause = (e as any)?.cause?.message;
+      const text = "导入请求失败（" + basename(zipPath) + "，" + Math.round(size / 1048576) + " MB）：" +
+        ((e as any)?.message || e) + (cause ? "（" + cause + "）" : "");
+      writeStatus(dataDir, { ...started, state: "failed", text });
+    }
+  })();
+
+  const summaryText = "导入已开始：" + basename(zipPath) + "（" + Math.round(size / 1048576) + " MB）→ 工作区 " +
+    workspaceId + "。导出包大时要几分钟，结果用 action=import-status 回查。";
   return {
-    ok,
-    ...(ok ? {} : { error: summaryText }),
+    ok: true,
     content: [{ type: "text", text: summaryText }],
-    details: { zipPath, workspaceId, bytes: size, progress, outcome },
+    details: { zipPath, workspaceId, staged, bytes: size, background: true },
   };
 }

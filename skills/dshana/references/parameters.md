@@ -70,3 +70,7 @@ Takes no fields.
 | `zipPath` | string | yes | Absolute path to the deepseek_data-*.zip exported from chat.deepseek.com |
 | `workspaceId` | string | no | Target workspace id; omit to use the first workspace |
 | `timeout` | number | no | Seconds; defaults to the App's defaultTimeoutSec |
+
+## `import-status` — read the last import's state and result
+
+Takes no fields.
