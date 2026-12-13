@@ -23,13 +23,16 @@
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-deepseek-auth"
       ],
       "@deepseek-ai/dsh-deepseek-chat-import": [
-        "../vendor/deepseek-harness/packages/account/deepseek-chat-import/src/index.ts"
+        "../vendor/deepseek-harness/packages/account/deepseek-chat-import/src/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-deepseek-chat-import"
       ],
       "@deepseek-ai/dsh-deepseek-chat-import/client": [
-        "../vendor/deepseek-harness/packages/account/deepseek-chat-import/src/client/index.ts"
+        "../vendor/deepseek-harness/packages/account/deepseek-chat-import/src/client/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-deepseek-chat-import"
       ],
       "@deepseek-ai/dsh-deepseek-chat-import/types": [
-        "../vendor/deepseek-harness/packages/account/deepseek-chat-import/src/types.ts"
+        "../vendor/deepseek-harness/packages/account/deepseek-chat-import/src/types.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-deepseek-chat-import"
       ],
       "@deepseek-ai/dsh-acp": [
         "../vendor/deepseek-harness/packages/acp/acp/src/index.ts"

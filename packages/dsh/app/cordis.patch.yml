@@ -604,13 +604,17 @@
     # - id: ui-settings-session-log
     #   name: '@deepseek-ai/dsh-client-ui-settings-session-log'
 
-    # DeepSeek chat import: 上游 0.3.0 起的 Chat 模式入口（owner-only 上传路由 + 常规设置里的导入行）。
-    # 本形态的推理走宿主 @dshana/dsh-provider，不连官方对话服务；包也不在交付面里。
-    # 要不要跟 Chat 模式（连同 presets/chat.patch.yml）是产品取舍，留待决定，先注释保留供上游对账：
-    # - id: deepseek-chat-import
-    #   name: '@deepseek-ai/dsh-deepseek-chat-import'
-    #   config:
-    #     stagingDirectory: !!js dshHomePath('cache', 'deepseek-chat-import')
+    # DeepSeek chat import: 把官网导出的 deepseek_data-*.zip 还原成本工作区里的会话
+    # （一次性搬迁，不同步）。上游默认在 Web 与桌面端都挂；本层跟。
+    # 账号来源那半不启用：本形态没有 accountUi / deepseekAccount，对话框只会出现上传 ZIP
+    # 一种来源；推理仍走宿主 @dshana/dsh-provider。
+    # 暂存目录写到 $DSH_HOME/cache：上游给的理由是系统临时目录可能由内存支撑，而一份导出
+    # 最大 5 GiB。Chat 模式预置（presets/chat.patch.yml）本层未纳入派生面，导入的会话续聊
+    # 按默认预设装配。
+    - id: deepseek-chat-import
+      name: '@deepseek-ai/dsh-deepseek-chat-import'
+      config:
+        stagingDirectory: !!js dshHomePath('cache', 'deepseek-chat-import')
 
     # The official settings pages: one companion package per host-plane
     # namespace, each registering its page into the Plugins page while the
