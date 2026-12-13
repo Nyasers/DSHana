@@ -34,21 +34,21 @@ array. Cross-field rules that no argument schema can express — a target must b
 | `provider` | string | no | Explicit provider for this request only |
 | `model` | string | no | Explicit model id (fallback rules in the SKILL) |
 | `taskId` | string | no | taskId returned by open/reply (handle path) |
-| `sessionId` | string | no | Session id; passing it means cross-conversation · `pattern` = `^[sS][eE][sS][sS][iI][oO][nN]-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$` |
+| `sessionId` | string | no | Session id; passing it means cross-conversation · `pattern` = `^(?:[sS][eE][sS][sS][iI][oO][nN]-)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$` |
 
 ## `close` — cancel its running task
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `taskId` | string | no | taskId returned by open/reply (handle path) |
-| `sessionId` | string | no | Session id; passing it means cross-conversation · `pattern` = `^[sS][eE][sS][sS][iI][oO][nN]-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$` |
+| `sessionId` | string | no | Session id; passing it means cross-conversation · `pattern` = `^(?:[sS][eE][sS][sS][iI][oO][nN]-)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$` |
 
 ## `get` — read the last round's conclusion
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `taskId` | string | no | taskId returned by open/reply (handle path) |
-| `sessionId` | string | no | Session id; passing it means cross-conversation · `pattern` = `^[sS][eE][sS][sS][iI][oO][nN]-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$` |
+| `sessionId` | string | no | Session id; passing it means cross-conversation · `pattern` = `^(?:[sS][eE][sS][sS][iI][oO][nN]-)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$` |
 
 ## `approve` — answer a pending approval
 
@@ -57,8 +57,20 @@ array. Cross-field rules that no argument schema can express — a target must b
 | `approvalId` | string | yes | From the approval notice |
 | `outcome` | `allowed-once` \| `rejected` | no | allowed-once = this one operation (default) / rejected |
 | `taskId` | string | no | taskId returned by open/reply (handle path) |
-| `sessionId` | string | no | Session id; passing it means cross-conversation · `pattern` = `^[sS][eE][sS][sS][iI][oO][nN]-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$` |
+| `sessionId` | string | no | Session id; passing it means cross-conversation · `pattern` = `^(?:[sS][eE][sS][sS][iI][oO][nN]-)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$` |
 
 ## `presets` — list the agent presets this deployment offers
+
+Takes no fields.
+
+## `import` — import a DeepSeek chat export ZIP into a workspace
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `zipPath` | string | yes | Absolute path to the deepseek_data-*.zip exported from chat.deepseek.com |
+| `workspaceId` | string | no | Target workspace id; omit to use the first workspace |
+| `timeout` | number | no | Seconds; defaults to the App's defaultTimeoutSec |
+
+## `import-status` — read the last import's state and result
 
 Takes no fields.

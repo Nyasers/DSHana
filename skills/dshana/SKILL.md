@@ -9,7 +9,7 @@ DSHana wires DeepSeek Harness (DSH) into Hana as a **managed sub-agent executor*
 
 ## When to use this skill
 
-Read it before calling `dshana` with any action (`open` / `reply` / `close` / `get` / `approve` / `presets`), or when a DSH task, its card, or its approvals need attention. The rest lives in this skill's `references/` directory — read a file when the situation calls for it:
+Read it before calling `dshana` with any action (`open` / `reply` / `close` / `get` / `approve` / `presets` / `import` / `import-status`), or when a DSH task, its card, or its approvals need attention. The rest lives in this skill's `references/` directory — read a file when the situation calls for it:
 
 | Read | When |
 |---|---|
@@ -79,10 +79,12 @@ The `parameters` are generated from one zod definition that also validates the i
 
 | | |
 |---|---|
-| Target | `taskId` (handle) or `sessionId` (credential) |
-| Data | `session/list` to fix the session's read position `projections.asOfSeq` → `session/page` to take a tail window of records at that cut |
+| Target | `taskId` (handle) or `sessionId` (credential); the id is either `session-<UUID>` or the bare UUID an imported Session uses |
+| Data | one `session/page` call, `throughSeq` omitted, which reads the observed log end; `session/list` is only asked for metadata (title, cwd) and may fail without failing `get` |
 | Rule | **the last assistant output after the last user message** is this round's conclusion (one open/reply = one round); text is truncated to ≤4000 |
-| Title | `session/list` also yields the session title |
+| Title | from `session/list` when available, otherwise derived from the records |
+
+Why not `session/list` for the read position: it returns every Session in the instance, and with thousands of Sessions that single response exceeds the managed service's 4 MiB cap (`Managed service response exceeds the 4 MiB limit`), which would take `get` down entirely.
 
 Cases that are labelled explicitly rather than silently altered: this round has no output yet (falls back to the most recent earlier conclusion) / no user message inside the window / the round was interrupted / **the round ended in an error** (when the model or a tool fails, DSH writes only `attempt` + `turn/end`, so the error reason is surfaced here) / earlier rounds remain unread.
 
@@ -102,11 +104,25 @@ Note: session logs are V3 format, and **the App does not read `session_projcache
 - **Why it exists**: `agentPreset` on `open` is a pass-through value with no whitelist, and the roster is whatever the profile's installed bundles declare — including presets a user's own bundle contributes. Nothing else exposes that set: a wrong name comes back as `agent-preset/not-found Unknown agent preset: <id>`, which names only what you passed and not the alternatives. Use this action instead of guessing.
 - Read-only, but it needs the managed runtime online (same gate as `get`). It does not create a session and does not change the deployment's default.
 
+### action=import: import a DeepSeek chat export ZIP
+
+- **`zipPath` is required**: an absolute path to the `deepseek_data-*.zip` that chat.deepseek.com exports (its `manifest.json` must say `export_format_version: 3`). `workspaceId` is optional and falls back to the first workspace.
+- **It returns as soon as the import starts.** The Host caps one tool call at 30 seconds, while a 146 MB export takes minutes to unpack into Sessions, so the App copies the archive into DSH's staging directory and posts only its path; the request finishes in the background. Read the result with `import-status`.
+- **Why the path, not the bytes**: the shell relay drops any POST that carries a body, the control plane caps a body at 256 KB, and the App's own outbound door caps one RPC message at 32 MiB. A file both processes can reach is the only channel that carries a full export.
+- **It is a one-shot migration, not a sync**: each run writes new Sessions into the chosen workspace, titles and timestamps are kept, and importing the same export twice duplicates the Sessions. `zipPath` must be readable by the App: its data directory always is, other drives are not.
+- Needs the managed runtime online (same gate as `get`).
+
+### action=import-status: read the last import's result
+
+- No fields. Reports `running` while the background import writes Sessions, then the outcome line: how many Sessions were written and skipped, or the importer's reason (`unreadable-archive`, `missing-index`, `unsupported-version`, `too-large`, `workspace-not-found`, …).
+- Reads a status file in the App's data directory, so it answers even when the managed runtime is down.
+
 ### Typical usage
 
 - Start work: `open` (new task) or `reply` (continue an existing sub-agent; `get` first to confirm)
 - Pick the preset: `presets` when you need to choose `agentPreset` but do not already know the accepted names
 - Read back: `get` (the final conclusion)
+- Bring in DeepSeek chats: `import` (starts in the background), then `import-status` for the outcome
 - Stop the bleeding: `close`; out-of-scope permission: `approve` (yield the turn right after submission — the approval notice only arrives next turn)
 
 `sessionId` is an access credential; `get` reads through the managed runtime's official query surface, does not read session files and does not initiate inference, and is unavailable while DSH is not running.

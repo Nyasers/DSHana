@@ -4,8 +4,8 @@
   "files": [
     {
       "path": "src/client/index.ts",
-      "upstreamSha256": "dd46454d6edd39c2548319da8f6fce4e1cf73dbc31a8b5fe80ca8e3f07061ff6",
-      "deltaSha256": "d9252100164fb26e0cc894ad0b3850c0f5ff1d26989f19827594c6e8fec3ad02"
+      "upstreamSha256": "8866e6b22290a9dc86028c053f99120576d16d50f319603a86a528021f05cdfa",
+      "deltaSha256": "da5caa538a3d4f72343aa7868e5f1cbe5f110e2ffedaee0c062395f91ec38c42"
     },
     {
       "path": "src/client/PluginManagerPage.module.css",

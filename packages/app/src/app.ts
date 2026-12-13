@@ -29,7 +29,7 @@ import { disposeManagedRuntime, ensureManagedRuntime } from "@dshana/runtime/man
 import * as dshanaTool from "@dshana/tools/index.ts";
 // 壳页/诊断面单 registrar（ctx.routes.register 只挂本 App 后端面；到受管 runtime 的服务
 // 由宿主按 /api/apps/<id>/routes/_runtime/<runtimeId>/ 自动代理，本文件不转发）
-import { registerDshanaRoutes, defaultDshanaRouteDeps } from "@dshana/tools/routes/dshana-routes.ts";
+import { registerDshanaRoutes, mountImportUpload, defaultDshanaRouteDeps } from "@dshana/tools/routes/dshana-routes.ts";
 // 宿主模型/提供商变更 → 受管 runtime 重拉目录（见 packages/models/src/model-sync.ts 的动因）
 import { installHostModelSync } from "@dshana/models/model-sync.ts";
 // 开机对账：把上一个进程留下的「排到一半」的 reply 结算掉（见 session-run 的同名函数）
@@ -104,7 +104,13 @@ export function apply(ctx) {
   let unregisterRoutes: (() => void) | null = null;
   if (ctx.routes && typeof ctx.routes.register === "function") {
     try {
-      unregisterRoutes = ctx.routes.register((app) => registerDshanaRoutes(app, defaultDshanaRouteDeps(ctx)));
+      unregisterRoutes = ctx.routes.register((app) => {
+        const deps = defaultDshanaRouteDeps(ctx);
+        registerDshanaRoutes(app, deps);
+        // 分块上传面：壳页把导出包分块发到 App 进程，App 拼成文件后只把路径交给 DSH。
+        mountImportUpload(app, deps);
+        return app;
+      });
       log("info", "路由注册:ctx.routes.register（/dshana/boot-state|health|start|stop——ui/ 壳页消费面）");
     } catch (e) {
       // registrar 抛错 = 路由发布失败 → 抬高让宿主拒绝本 App（路由是壳页/诊断面的

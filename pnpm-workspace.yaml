@@ -78,11 +78,10 @@ overrides:
 
   # 按需安装的包
   # >>> excluded-on-demand
-  "@deepseek-ai/dsh-client-ui-environment": "-"
   "@deepseek-ai/dsh-client-ui-connectors": "-"
+  "@deepseek-ai/dsh-client-ui-exec-host": "-"
   "@deepseek-ai/dsh-cua-bundle": "-"
   "@deepseek-ai/dsh-cua-mcp": "-"
-  "@deepseek-ai/dsh-deepseek-chat-import": "-"
   "@deepseek-ai/dsh-experimental-auto-review": "-"
   "@deepseek-ai/dsh-experimental-badge-skill-bundle": "-"
   "@deepseek-ai/dsh-experimental-cot-translation-bundle": "-"

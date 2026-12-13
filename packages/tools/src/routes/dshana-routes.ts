@@ -41,6 +41,7 @@ import {
   isTerminalTaskStatus,
   type TaskBinding,
 } from "@dshana/shared/task-binding.ts";
+import { registerImportUploadRoutes } from "./import-upload.ts";
 export const DASHANA_ROUTE_PREFIX = "/dshana";
 
 // ---- 应用设置（GET/POST /dshana/settings）----
@@ -114,6 +115,9 @@ export function defaultDshanaRouteDeps(ctx) {
     appId: (ctx && ctx.appId) || APP_ID,
     version: "",
     log,
+    // 分块上传面要用：数据目录（临时块）与 App 上下文（ctx.network.fetch 交给 DSH）。
+    dataDir,
+    ctx,
     // 卡数据面：读宿主任务记录里的绑定（metadata.dsh.sessionId = 该会话；见 lib/task-binding.ts）。
     // 无绑定一律 unknown——不猜「也许还在跑」。读取失败也报 unknown 并在 detail 说明（卡页
     // 是只读展示面，不该因为宿主一跳失败就 500）。
@@ -356,6 +360,19 @@ export function registerDshanaRoutes(app, deps) {
   }
 
   return app;
+}
+
+/**
+ * 挂分块上传面（与 dshana-routes 同一个 registrar）：壳页把导出包分块发到 App 进程，
+ * App 拼成文件后只把路径交给 DSH。分开成两步是因为壳页到 DSH 的 relay 只认不带 body 的请求。
+ * @param app - 宿主传入的 Hono sub-app。
+ * @param deps - 同 registerDshanaRoutes 的 deps。
+ * @returns 同一个 app。
+ */
+export function mountImportUpload(app, deps) {
+  const d = deps || {};
+  if (!d.dataDir) return app;
+  return registerImportUploadRoutes(app, { dataDir: d.dataDir, ctx: d.ctx, log: d.log });
 }
 
 /** 注册信息（单测/诊断用）：挂载的端点清单（method path）。 */

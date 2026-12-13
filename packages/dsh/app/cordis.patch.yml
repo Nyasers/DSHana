@@ -418,6 +418,14 @@
     - id: ui-settings-general
       name: '@deepseek-ai/dsh-client-ui-settings-general'
 
+    # 设备目录面（device-hub / ui-device-info）：上游 0.3.0 新加的宿主设备目录与浏览器设备信息读取。
+    # 本形态是单机桌面，登录只经宿主 token，没有多设备目录要管；包也不在交付面里，故注释掉供上游对账：
+    # - id: device-hub
+    #   name: '@deepseek-ai/dsh-device-hub'
+    #
+    # - id: ui-device-info
+    #   name: '@deepseek-ai/dsh-client-ui-device-info'
+
     # 远控面（remote-connection）：上游 0.2.3 新加的客户端面，本形态没有远端宿主可连，
     # 包也不在交付面里，故注释掉供上游对账：
     # - id: remote-connection
@@ -489,7 +497,8 @@
     # 添加菜单里开一个创建模式（后台起 Creator 生成插件并装进 profile），后者是
     # 回答下方那张推荐卡与设置页的「个性化推荐」开关（开关就是 action-cards 的
     # enabled 字段）。两者都会改 profile，且要回答「谁来批准插件生成」；这里连
-    # action-cards 插槽一并关掉，因为交付面里只剩它一家贡献者。
+    # action-cards 插槽一并关掉，因为交付面里只剩它一家贡献者；六个包一并不进
+    # dependencies（装了也没行挂）。
     # - id: action-cards
     #   name: '@deepseek-ai/dsh-action-cards'
     # - id: client-ui-action-cards
@@ -502,7 +511,6 @@
     #   name: '@deepseek-ai/dsh-plugin-recommendations'
     # - id: client-ui-plugin-recommendations
     #   name: '@deepseek-ai/dsh-client-ui-plugin-recommendations'
-
 
     - id: ui-workspace
       name: '@deepseek-ai/dsh-client-ui-workspace'
@@ -595,6 +603,18 @@
     # 注释保留供上游对账：
     # - id: ui-settings-session-log
     #   name: '@deepseek-ai/dsh-client-ui-settings-session-log'
+
+    # DeepSeek chat import: 把官网导出的 deepseek_data-*.zip 还原成本工作区里的会话
+    # （一次性搬迁，不同步）。上游默认在 Web 与桌面端都挂；本层跟。
+    # 账号来源那半不启用：本形态没有 accountUi / deepseekAccount，对话框只会出现上传 ZIP
+    # 一种来源；推理仍走宿主 @dshana/dsh-provider。
+    # 暂存目录写到 $DSH_HOME/cache：上游给的理由是系统临时目录可能由内存支撑，而一份导出
+    # 最大 5 GiB。Chat 模式预置（presets/chat.patch.yml）本层未纳入派生面，导入的会话续聊
+    # 按默认预设装配。
+    - id: deepseek-chat-import
+      name: '@deepseek-ai/dsh-deepseek-chat-import'
+      config:
+        stagingDirectory: !!js dshHomePath('cache', 'deepseek-chat-import')
 
     # The official settings pages: one companion package per host-plane
     # namespace, each registering its page into the Plugins page while the
