@@ -60,6 +60,11 @@ export interface ImportRunState {
   readonly state: 'running' | 'ok' | 'failed'
   readonly text: string
   readonly progress: { readonly done: number, readonly total: number } | null
+  /** 终态是 `ok` 时的导入结果（页面拿它去显示「写了多少个会话」）。 */
+  readonly value?: { readonly sessionIds: readonly string[], readonly conversationCount: number, readonly omittedByLimit: number, readonly skipped: readonly unknown[] }
+  /** 终态是 `failed` 时的失败分类与文案（同 NDJSON 里那行的形状）。 */
+  readonly reason?: string
+  readonly message?: string
 }
 
 let lastRun: ImportRunState | null = null
@@ -288,11 +293,17 @@ async function serveFromPath(handler: UploadRouteHandler, request: Request): Pro
           + (value.skipped.length === 0 ? '' : `，${value.skipped.length} 个跳过`)
           + (value.omittedByLimit === 0 ? '' : `，${value.omittedByLimit} 个超出上限`),
         progress: lastRun?.progress ?? null,
+        value: {
+          sessionIds: value.sessionIds,
+          conversationCount: value.conversationCount,
+          omittedByLimit: value.omittedByLimit,
+          skipped: value.skipped,
+        },
       }
     } catch (error) {
       const reason = error instanceof ExportSourceError ? error.reason : 'unknown'
       const message = error instanceof ExportSourceError ? error.message : String(error)
-      lastRun = { at: startedAt, state: 'failed', text: `导入失败：${reason}（${message}）`, progress: lastRun?.progress ?? null }
+      lastRun = { at: startedAt, state: 'failed', text: `导入失败：${reason}（${message}）`, progress: lastRun?.progress ?? null, reason, message }
       handler.failed(error)
     } finally {
       await opened.close()
