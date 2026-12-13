@@ -62,3 +62,11 @@ array. Cross-field rules that no argument schema can express — a target must b
 ## `presets` — list the agent presets this deployment offers
 
 Takes no fields.
+
+## `import` — import a DeepSeek chat export ZIP into a workspace
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `zipPath` | string | yes | Absolute path to the deepseek_data-*.zip exported from chat.deepseek.com |
+| `workspaceId` | string | no | Target workspace id; omit to use the first workspace |
+| `timeout` | number | no | Seconds; defaults to the App's defaultTimeoutSec |

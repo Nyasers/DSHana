@@ -9,7 +9,7 @@ DSHana wires DeepSeek Harness (DSH) into Hana as a **managed sub-agent executor*
 
 ## When to use this skill
 
-Read it before calling `dshana` with any action (`open` / `reply` / `close` / `get` / `approve` / `presets`), or when a DSH task, its card, or its approvals need attention. The rest lives in this skill's `references/` directory — read a file when the situation calls for it:
+Read it before calling `dshana` with any action (`open` / `reply` / `close` / `get` / `approve` / `presets` / `import`), or when a DSH task, its card, or its approvals need attention. The rest lives in this skill's `references/` directory — read a file when the situation calls for it:
 
 | Read | When |
 |---|---|
