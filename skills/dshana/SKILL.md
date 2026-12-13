@@ -79,10 +79,12 @@ The `parameters` are generated from one zod definition that also validates the i
 
 | | |
 |---|---|
-| Target | `taskId` (handle) or `sessionId` (credential) |
-| Data | `session/list` to fix the session's read position `projections.asOfSeq` → `session/page` to take a tail window of records at that cut |
+| Target | `taskId` (handle) or `sessionId` (credential); the id is either `session-<UUID>` or the bare UUID an imported Session uses |
+| Data | one `session/page` call, `throughSeq` omitted, which reads the observed log end; `session/list` is only asked for metadata (title, cwd) and may fail without failing `get` |
 | Rule | **the last assistant output after the last user message** is this round's conclusion (one open/reply = one round); text is truncated to ≤4000 |
-| Title | `session/list` also yields the session title |
+| Title | from `session/list` when available, otherwise derived from the records |
+
+Why not `session/list` for the read position: it returns every Session in the instance, and with thousands of Sessions that single response exceeds the managed service's 4 MiB cap (`Managed service response exceeds the 4 MiB limit`), which would take `get` down entirely.
 
 Cases that are labelled explicitly rather than silently altered: this round has no output yet (falls back to the most recent earlier conclusion) / no user message inside the window / the round was interrupted / **the round ended in an error** (when the model or a tool fails, DSH writes only `attempt` + `turn/end`, so the error reason is surfaced here) / earlier rounds remain unread.
 
