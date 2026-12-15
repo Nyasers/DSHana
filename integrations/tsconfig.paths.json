@@ -965,11 +965,85 @@
         "../vendor/deepseek-harness/packages/compaction/compaction-tool-result-pruner/src/index.ts",
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner"
       ],
+      "@deepseek-ai/dsh-app-cast": [
+        "../vendor/deepseek-harness/packages/computer-use/app-cast/src/index.ts"
+      ],
+      "@deepseek-ai/dsh-app-cast/client": [
+        "../vendor/deepseek-harness/packages/computer-use/app-cast/src/client/index.ts"
+      ],
+      "@deepseek-ai/dsh-app-cast/types": [
+        "../vendor/deepseek-harness/packages/computer-use/app-cast/src/types.ts"
+      ],
       "@deepseek-ai/dsh-computer-use": [
-        "../vendor/deepseek-harness/packages/computer-use/computer-use/src/index.ts"
+        "../vendor/deepseek-harness/packages/computer-use/computer-use/src/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-computer-use"
       ],
       "@deepseek-ai/dsh-computer-use/types": [
-        "../vendor/deepseek-harness/packages/computer-use/computer-use/src/types.ts"
+        "../vendor/deepseek-harness/packages/computer-use/computer-use/src/types.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-computer-use"
+      ],
+      "@deepseek-ai/dsh-cua": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/client": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/client/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/api": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/api.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/bridge": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/bridge.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/runtime-group": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/runtime-group.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/types": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/remote-types.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/native-client": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/native-client.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/protocol": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/protocol.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/config": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/config.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/native-schema": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/native-schema.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/native-build": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/native-build.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua/guidance": [
+        "../vendor/deepseek-harness/packages/computer-use/cua/src/guidance.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua"
+      ],
+      "@deepseek-ai/dsh-cua-animations": [
+        "../vendor/deepseek-harness/packages/computer-use/cua-animations/src/index.ts"
+      ],
+      "@deepseek-ai/dsh-cua-macos": [
+        "../vendor/deepseek-harness/packages/computer-use/cua-macos/src/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua-macos"
+      ],
+      "@deepseek-ai/dsh-cua-mcp": [
+        "../vendor/deepseek-harness/packages/computer-use/cua-mcp/src/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua-mcp"
+      ],
+      "@deepseek-ai/dsh-cua-windows": [
+        "../vendor/deepseek-harness/packages/computer-use/cua-windows/src/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua-windows"
       ],
       "@deepseek-ai/dsh-cli-account": [
         "../vendor/deepseek-harness/packages/connector/cli-account/src/index.ts",
@@ -1184,15 +1258,6 @@
       "@deepseek-ai/dsh-experimental-api-speech-to-text/types": [
         "../vendor/deepseek-harness/packages/experimental/api-speech-to-text/src/types.ts"
       ],
-      "@deepseek-ai/dsh-app-cast": [
-        "../vendor/deepseek-harness/packages/experimental/app-cast/src/index.ts"
-      ],
-      "@deepseek-ai/dsh-app-cast/client": [
-        "../vendor/deepseek-harness/packages/experimental/app-cast/src/client/index.ts"
-      ],
-      "@deepseek-ai/dsh-app-cast/types": [
-        "../vendor/deepseek-harness/packages/experimental/app-cast/src/types.ts"
-      ],
       "@deepseek-ai/dsh-experimental-auto-review": [
         "../vendor/deepseek-harness/packages/experimental/auto-review/src/index.ts"
       ],
@@ -1328,54 +1393,6 @@
       "@deepseek-ai/dsh-experimental-cot-translation-bundle": [
         "../vendor/deepseek-harness/packages/experimental/cot-translation-bundle/src/index.ts"
       ],
-      "@deepseek-ai/dsh-cua": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/index.ts"
-      ],
-      "@deepseek-ai/dsh-cua/client": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/client/index.ts"
-      ],
-      "@deepseek-ai/dsh-cua/api": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/api.ts"
-      ],
-      "@deepseek-ai/dsh-cua/bridge": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/bridge.ts"
-      ],
-      "@deepseek-ai/dsh-cua/types": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/remote-types.ts"
-      ],
-      "@deepseek-ai/dsh-cua/native-client": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/native-client.ts"
-      ],
-      "@deepseek-ai/dsh-cua/protocol": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/protocol.ts"
-      ],
-      "@deepseek-ai/dsh-cua/config": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/config.ts"
-      ],
-      "@deepseek-ai/dsh-cua/native-schema": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/native-schema.ts"
-      ],
-      "@deepseek-ai/dsh-cua/native-build": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/native-build.ts"
-      ],
-      "@deepseek-ai/dsh-cua/guidance": [
-        "../vendor/deepseek-harness/packages/experimental/cua/src/guidance.ts"
-      ],
-      "@deepseek-ai/dsh-cua-animations": [
-        "../vendor/deepseek-harness/packages/experimental/cua-animations/src/index.ts"
-      ],
-      "@deepseek-ai/dsh-cua-bundle": [
-        "../vendor/deepseek-harness/packages/experimental/cua-bundle/src/index.ts"
-      ],
-      "@deepseek-ai/dsh-cua-macos": [
-        "../vendor/deepseek-harness/packages/experimental/cua-macos/src/index.ts"
-      ],
-      "@deepseek-ai/dsh-cua-mcp": [
-        "../vendor/deepseek-harness/packages/experimental/cua-mcp/src/index.ts"
-      ],
-      "@deepseek-ai/dsh-cua-windows": [
-        "../vendor/deepseek-harness/packages/experimental/cua-windows/src/index.ts"
-      ],
       "@deepseek-ai/dsh-exec-host": [
         "../vendor/deepseek-harness/packages/experimental/exec-host/src/index.ts"
       ],
@@ -1414,15 +1431,6 @@
       ],
       "@deepseek-ai/dsh-experimental-forge-session/types": [
         "../vendor/deepseek-harness/packages/experimental/forge-session/src/types.ts"
-      ],
-      "@deepseek-ai/dsh-frame-forwarding": [
-        "../vendor/deepseek-harness/packages/experimental/frame-forwarding/src/index.ts"
-      ],
-      "@deepseek-ai/dsh-frame-forwarding/client": [
-        "../vendor/deepseek-harness/packages/experimental/frame-forwarding/src/client/index.ts"
-      ],
-      "@deepseek-ai/dsh-frame-forwarding/types": [
-        "../vendor/deepseek-harness/packages/experimental/frame-forwarding/src/types.ts"
       ],
       "@deepseek-ai/dsh-hook-protocol": [
         "../vendor/deepseek-harness/packages/experimental/hook-protocol/src/index.ts"
@@ -2251,6 +2259,15 @@
       "@deepseek-ai/dsh-settings/types": [
         "../vendor/deepseek-harness/packages/settings/settings/src/types.ts",
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-settings"
+      ],
+      "@deepseek-ai/dsh-frame-forwarding": [
+        "../vendor/deepseek-harness/packages/shared-texture/frame-forwarding/src/index.ts"
+      ],
+      "@deepseek-ai/dsh-frame-forwarding/client": [
+        "../vendor/deepseek-harness/packages/shared-texture/frame-forwarding/src/client/index.ts"
+      ],
+      "@deepseek-ai/dsh-frame-forwarding/types": [
+        "../vendor/deepseek-harness/packages/shared-texture/frame-forwarding/src/types.ts"
       ],
       "@deepseek-ai/dsh-shared-texture": [
         "../vendor/deepseek-harness/packages/shared-texture/shared-texture/src/index.ts",
