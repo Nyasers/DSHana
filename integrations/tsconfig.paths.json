@@ -1033,6 +1033,9 @@
       "@deepseek-ai/dsh-cua-animations": [
         "../vendor/deepseek-harness/packages/computer-use/cua-animations/src/index.ts"
       ],
+      "@deepseek-ai/dsh-cua-animations/client": [
+        "../vendor/deepseek-harness/packages/computer-use/cua-animations/src/client/index.ts"
+      ],
       "@deepseek-ai/dsh-cua-macos": [
         "../vendor/deepseek-harness/packages/computer-use/cua-macos/src/index.ts",
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua-macos"
