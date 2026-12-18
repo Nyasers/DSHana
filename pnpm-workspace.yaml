@@ -104,6 +104,11 @@ overrides:
   undici: 8.12.4
   ## GHSA-6prh-2h8m-c8cw
   "@modelcontextprotocol/client": 2.3.1
+  ## GHSA-jm63-cq47-j5jp / GHSA-46jr-4wx8-v453 / GHSA-rvq5-wwqv-78pq
+  # @modelcontextprotocol/server <2.3.0 两条 high、一条 moderate（传输串线、单请求校验内存耗尽、
+  # bearer 接受别的服务的 token），2.3.0 起修复。带入方是 @deepseek-ai/dsh-cua-mcp，它钉死 2.2.0。
+  # 钉 2.3.1 与上面的 client 同版本，core 也跟着并到 2.3.1。
+  "@modelcontextprotocol/server": 2.3.1
   ## GHSA-ghv9-86vm-4v8m
   # 防止带入方的 ^7.0.5 把 cross-spawn 重新解析回 7.0.x；7.1.x 是修复版
   "cross-spawn@^7.0.5": 7.1.2

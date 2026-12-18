@@ -62,6 +62,7 @@ overrides:
   '@deepseek-ai/dsh-timeline': '-'
   undici: 8.12.4
   '@modelcontextprotocol/client': 2.3.1
+  '@modelcontextprotocol/server': 2.3.1
   cross-spawn@^7.0.5: 7.1.2
   tar: 8.1.2
 
@@ -3391,8 +3392,8 @@ packages:
     resolution: {integrity: sha512-laVmIhPGpWi7rG9q+0UigblRN0Hws/Yjlb6qLFtVqryXVLkc4h+yN8z731POD2LnAGQlFe7/tXhUm7Bi0YB91g==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/server@2.2.0':
-    resolution: {integrity: sha512-qFnltjus6Gk8Lx6J1w2RXmr3YPN22MNT6qD6zjAkaiWIlFIFxWClz0rXHNuJF/KSUyn5YGhkSvXkWDbQHVLFEQ==}
+  '@modelcontextprotocol/server@2.3.1':
+    resolution: {integrity: sha512-e59MfWuSssj6DoQ96JCTqdW1AXT5/XtnTl0WWd6MU1Ka434fFUGGosCLJbGNySDhHGvxQWoRWK137FXYFkYNWw==}
     engines: {node: '>=20'}
 
   '@oxc-minify/binding-android-arm-eabi@0.161.0':
@@ -7023,7 +7024,7 @@ snapshots:
       '@deepseek-ai/dsh-user-questions': 0.3.0-rc.4(fd665b6e780dc3ed4b2a8f1591f63b2a)
       '@deepseek-ai/dsh-working-directory': 0.3.0-rc.4(8a066ff39d96fbf9b1a03f19c94adb5b)
       '@deepseek-ai/schemastery': 3.20.1
-      '@modelcontextprotocol/server': 2.2.0
+      '@modelcontextprotocol/server': 2.3.1
       commander: 15.1.0
     optionalDependencies:
       '@deepseek-ai/dsh-cua-macos': 0.3.0-rc.4(1b56047a6e5f6b58b98942a82479b17d)
@@ -7088,7 +7089,7 @@ snapshots:
       '@deepseek-ai/dsh-user-questions': 0.3.0-rc.4(bf1abef64c697c18215a773c21429ef3)
       '@deepseek-ai/dsh-working-directory': 0.3.0-rc.4(8b2315aed4a4d500f883660d8229ffac)
       '@deepseek-ai/schemastery': 3.20.1
-      '@modelcontextprotocol/server': 2.2.0
+      '@modelcontextprotocol/server': 2.3.1
       commander: 15.1.0
     optionalDependencies:
       '@deepseek-ai/dsh-cua-macos': 0.3.0-rc.4(8e42bbae95af1ae8ba79ff1f62036581)
@@ -12622,9 +12623,9 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/server@2.2.0':
+  '@modelcontextprotocol/server@2.3.1':
     dependencies:
-      '@modelcontextprotocol/core': 2.2.0
+      '@modelcontextprotocol/core': 2.3.1
       zod: 4.6.7
 
   '@oxc-minify/binding-android-arm-eabi@0.161.0':
