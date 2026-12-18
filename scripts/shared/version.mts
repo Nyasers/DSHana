@@ -142,14 +142,27 @@ export function dshPin() {
  * workspace 协议；交付面只列能物化的 registry 依赖（组合层包的 @dshana/* 由 pack 落位）。
  */
 export function shipDependencies() {
-  const deps = readHostPkg()?.dependencies ?? {};
+  return shipField("dependencies");
+}
+
+/**
+ * 交付面的平台条件依赖：内核声明与组合层包的 optionalDependencies 并集（剔除 workspace 在仓项）。
+ * cua 的平台原生包（cua-macos 只在 darwin、cua-windows 在 win32/linux）就住在这里：
+ * 不能并进 dependencies——它们带 os 约束，普通依赖在别的平台上会直接安装失败。
+ */
+export function shipOptionalDependencies() {
+  return shipField("optionalDependencies");
+}
+
+function shipField(field: "dependencies" | "optionalDependencies") {
+  const deps = readHostPkg()?.[field] ?? {};
   const out: Record<string, string> = {};
   for (const [name, spec] of Object.entries(deps)) {
     if (typeof spec === "string" && spec.startsWith("workspace:")) continue;
     out[name] = spec as string;
   }
   const bundlePkg = readPkg("packages/dsh/app/package.json");
-  for (const [name, spec] of Object.entries(bundlePkg?.dependencies ?? {})) {
+  for (const [name, spec] of Object.entries(bundlePkg?.[field] ?? {})) {
     if (typeof spec !== "string" || spec.startsWith("workspace:")) continue;
     const existing = out[name];
     if (existing !== undefined && existing !== spec) {

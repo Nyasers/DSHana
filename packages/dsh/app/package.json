@@ -17,6 +17,7 @@
     "bundle": {
       "patch": [
         "./cordis.patch.yml",
+        "./cua.patch.yml",
         "./presets/standard.patch.yml",
         "./presets/ptc.patch.yml",
         "./presets/minimal.patch.yml",
@@ -46,6 +47,7 @@
     "@deepseek-ai/dsh-api-workspace-controller": "0.3.0-rc.4",
     "@deepseek-ai/dsh-api-workspace-files": "0.3.0-rc.4",
     "@deepseek-ai/dsh-app-boot": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-app-cast": "0.3.0-rc.4",
     "@deepseek-ai/dsh-client-connection": "0.3.0-rc.4",
     "@deepseek-ai/dsh-client-file-upload": "0.3.0-rc.4",
     "@deepseek-ai/dsh-client-hmr": "0.3.0-rc.4",
@@ -117,12 +119,16 @@
     "@deepseek-ai/dsh-command-goal": "0.3.0-rc.4",
     "@deepseek-ai/dsh-compaction-basic": "0.3.0-rc.4",
     "@deepseek-ai/dsh-compaction-tool-result-pruner": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-computer-use": "0.3.0-rc.4",
     "@deepseek-ai/dsh-cordis-client-runner": "0.3.0-rc.4",
     "@deepseek-ai/dsh-cordis-host-runner": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-cua": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-cua-animations": "0.3.0-rc.4",
     "@deepseek-ai/dsh-deepseek-chat-import": "0.3.0-rc.4",
     "@deepseek-ai/dsh-deliverable-file-references": "0.3.0-rc.4",
     "@deepseek-ai/dsh-file-reference": "0.3.0-rc.4",
     "@deepseek-ai/dsh-file-reference-local": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-frame-forwarding": "0.3.0-rc.4",
     "@deepseek-ai/dsh-harness-dev-context": "0.3.0-rc.4",
     "@deepseek-ai/dsh-host-authentication-token": "0.3.0-rc.4",
     "@deepseek-ai/dsh-host-directory-picker-auto": "0.3.0-rc.4",
@@ -180,5 +186,9 @@
     "@dshana/dsh-theme": "workspace:*",
     "commander": "^15.1.0",
     "open": "^11.0.4"
+  },
+  "optionalDependencies": {
+    "@deepseek-ai/dsh-cua-macos": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-cua-windows": "0.3.0-rc.4"
   }
 }

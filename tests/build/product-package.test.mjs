@@ -52,9 +52,9 @@ test("交付树出现 package.json 就拒包（无论字段是构建面还是实
 });
 
 test("stagingManifest：实体字段 + host 派生的运行时依赖，版本跟随入参", async () => {
-  const { dshPin, shipDependencies } = await import("../../scripts/shared/version.mts");
+  const { dshPin, shipDependencies, shipOptionalDependencies } = await import("../../scripts/shared/version.mts");
   const staging = stagingManifest(VERSION);
-  assert.deepEqual(Object.keys(staging).sort(), ["dependencies", "name", "packageManager", "type", "version"]);
+  assert.deepEqual(Object.keys(staging).sort(), ["dependencies", "name", "optionalDependencies", "packageManager", "type", "version"]);
   assert.equal(staging.name, "dshana");
   assert.equal(staging.version, VERSION);
   assert.equal(staging.type, "module", "工位里 pnpm 与 node 都按 ESM 读它");
@@ -65,6 +65,7 @@ test("stagingManifest：实体字段 + host 派生的运行时依赖，版本跟
   assert.equal(staging.packageManager, repoPkg.packageManager, "工位 pnpm 版本必须与仓库钉的一致");
   assert.match(String(staging.packageManager), /^pnpm@\d/, "packageManager 必须是 pnpm 声明");
   assert.deepEqual(staging.dependencies, shipDependencies());
+  assert.deepEqual(staging.optionalDependencies, shipOptionalDependencies());
   assert.ok(dshPin(), "host 应声明 @deepseek-ai/dsh");
   assert.equal(staging.dependencies["@deepseek-ai/dsh"], dshPin(), "工位清单的内核声明从 host 派生");
 });
