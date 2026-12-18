@@ -4,12 +4,12 @@
   "files": [
     {
       "path": "src/client/index.ts",
-      "upstreamSha256": "8866e6b22290a9dc86028c053f99120576d16d50f319603a86a528021f05cdfa",
+      "upstreamSha256": "2b68427d31dca8a5a280edf56f3fe40fa0bdf8b142184e0a9a2c3d7cae95d468",
       "deltaSha256": "da5caa538a3d4f72343aa7868e5f1cbe5f110e2ffedaee0c062395f91ec38c42"
     },
     {
       "path": "src/client/PluginManagerPage.module.css",
-      "upstreamSha256": "9f3d48ae0a6830cbc6bc83773e3f74a8e28cce4c4512ed18c83be407c8d1fa0f",
+      "upstreamSha256": "16219fe98c927a211c3b496236dc73ca54d9e99529bafa8d77472d204adf0db8",
       "deltaSha256": "53a744d39a53c1c5113a1963b9b52b67552bc5bf16aacbe9cd0c24ec7e421612"
     }
   ]
