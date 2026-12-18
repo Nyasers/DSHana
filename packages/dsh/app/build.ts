@@ -31,7 +31,7 @@ import { BUNDLE_DIR, ROOT } from "../../../scripts/shared/paths.mts";
 
 const PKG_DIR = dirname(fileURLToPath(import.meta.url)); // packages/dsh/app/
 /** 随包原样带走的静态件（进产物根）。 */
-const STATIC = ["package.json", "cordis.patch.yml", "presets", "locale"];
+const STATIC = ["package.json", "cordis.patch.yml", "cua.patch.yml", "presets", "locale"];
 
 async function buildLib() {
   const bundle = await rolldown({

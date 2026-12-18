@@ -54,10 +54,6 @@ const IGNORED_UPSTREAM_FILES: (string | RegExp)[] = [
   // 本形态不带 Chat 模式（chat-import bundle 在上游也已退役），且它的 persona 前缀与我们的 preset 重叠；
   // 不派生属交付范围选择。
   "presets/chat.patch.yml",
-  // 上游 0.3.0-rc.2 新增的 Computer Use 补丁层：cua 从实验性按需 bundle 提成内置，随 web-app 默认带。
-  // 本形态不带 Computer Use（cuaEnabled 由桌面壳提供，我们没有这条注入，且它要另带 cua / app-cast /
-  // frame-forwarding / cua-animations 及平台原生包）；不派生属交付范围选择。
-  "cua.patch.yml",
 ];
 
 /** 只做行级解析所需的 !!js 标签（值是一段 JS 表达式，原样保留）。 */
