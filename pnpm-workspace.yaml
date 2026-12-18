@@ -76,6 +76,17 @@ overrides:
   "@deepseek-ai/dsh-web-app": "-"
   "@deepseek-ai/dsh-web-deepseek-api": "-"
 
+  # 运行时无引用的内核依赖：在装好树里对全部 @deepseek-ai 代码做可达性扫描，只有这 6 个既不在
+  # 任何生效行里、也没被任何代码引用——分别只出现在 type-only import（package-manifest）、
+  # 上游 chat 预设（latest-reminder）、CLI 专用（session-persistence-sqlite / tmux-context）、
+  # 依赖声明（tool-str-replace-editor）与本形态注释掉的行（tool-workspace-dependencies）里。
+  "@deepseek-ai/dsh-latest-reminder": "-"
+  "@deepseek-ai/dsh-package-manifest": "-"
+  "@deepseek-ai/dsh-session-persistence-sqlite": "-"
+  "@deepseek-ai/dsh-tmux-context": "-"
+  "@deepseek-ai/dsh-tool-str-replace-editor": "-"
+  "@deepseek-ai/dsh-tool-workspace-dependencies": "-"
+
   # 按需安装的包
   # >>> excluded-on-demand
   "@deepseek-ai/dsh-client-ui-connectors": "-"

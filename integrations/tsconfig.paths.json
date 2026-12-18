@@ -1115,8 +1115,7 @@
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-harness-dev-context"
       ],
       "@deepseek-ai/dsh-latest-reminder": [
-        "../vendor/deepseek-harness/packages/context/latest-reminder/src/index.ts",
-        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-latest-reminder"
+        "../vendor/deepseek-harness/packages/context/latest-reminder/src/index.ts"
       ],
       "@deepseek-ai/dsh-session-reference": [
         "../vendor/deepseek-harness/packages/context/session-reference/src/index.ts",
@@ -1135,8 +1134,7 @@
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-time-context"
       ],
       "@deepseek-ai/dsh-tmux-context": [
-        "../vendor/deepseek-harness/packages/context/tmux-context/src/index.ts",
-        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-tmux-context"
+        "../vendor/deepseek-harness/packages/context/tmux-context/src/index.ts"
       ],
       "@deepseek-ai/dsh-working-directory-context": [
         "../vendor/deepseek-harness/packages/context/working-directory-context/src/index.ts",
@@ -1726,8 +1724,7 @@
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-tool-fs-search"
       ],
       "@deepseek-ai/dsh-tool-str-replace-editor": [
-        "../vendor/deepseek-harness/packages/fs/tool-str-replace-editor/src/index.ts",
-        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-tool-str-replace-editor"
+        "../vendor/deepseek-harness/packages/fs/tool-str-replace-editor/src/index.ts"
       ],
       "@deepseek-ai/dsh-command-goal": [
         "../vendor/deepseek-harness/packages/goal/command-goal/src/index.ts",
@@ -2162,8 +2159,7 @@
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-session-persistence-jsonl"
       ],
       "@deepseek-ai/dsh-session-persistence-sqlite": [
-        "../vendor/deepseek-harness/packages/session/session-persistence-sqlite/src/index.ts",
-        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-session-persistence-sqlite"
+        "../vendor/deepseek-harness/packages/session/session-persistence-sqlite/src/index.ts"
       ],
       "@deepseek-ai/dsh-session-projection": [
         "../vendor/deepseek-harness/packages/session/session-projection/src/index.ts",
@@ -2348,8 +2344,7 @@
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-tool-skill"
       ],
       "@deepseek-ai/dsh-tool-workspace-dependencies": [
-        "../vendor/deepseek-harness/packages/skill/tool-workspace-dependencies/src/index.ts",
-        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies"
+        "../vendor/deepseek-harness/packages/skill/tool-workspace-dependencies/src/index.ts"
       ],
       "@deepseek-ai/dsh-spill": [
         "../vendor/deepseek-harness/packages/spill/spill/src/index.ts",
@@ -2638,8 +2633,7 @@
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-output-retention"
       ],
       "@deepseek-ai/dsh-package-manifest": [
-        "../vendor/deepseek-harness/packages/util/package-manifest/src/index.ts",
-        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-package-manifest"
+        "../vendor/deepseek-harness/packages/util/package-manifest/src/index.ts"
       ],
       "@deepseek-ai/dsh-plugin-detail": [
         "../vendor/deepseek-harness/packages/util/plugin-detail/src/index.ts",
