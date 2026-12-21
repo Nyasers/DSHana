@@ -27,8 +27,13 @@ export function hasFlag(name: string): boolean {
 }
 
 function read(options: Record<string, { type: "string" | "boolean" }>): Record<string, unknown> | null {
+  // pnpm 会把 `pnpm run <script> -- --flag v` 的 `--` 原样传给脚本；parseArgs 遇到前导 `--`
+  // 就停止选项解析，后面的旗标全落进 positionals（v1.4.0 发布条目的 publisher 因此静默
+  // 回落到包名）。只剥前导的那一个 `--`，其余参数语义不变。
+  const argv = process.argv.slice(2);
+  const args = argv[0] === "--" ? argv.slice(1) : argv;
   try {
-    const { values } = parseArgs({ args: process.argv.slice(2), options, allowPositionals: true, strict: false });
+    const { values } = parseArgs({ args, options, allowPositionals: true, strict: false });
     return values as Record<string, unknown>;
   } catch {
     return null;
