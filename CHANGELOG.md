@@ -1,12 +1,6 @@
 # Changelog
 
-## [1.4.1+dsh-0.3.0-rc.4](https://github.com/Nyasers/DSHana/compare/v1.4.0%2Bdsh-0.3.0-rc.4...v1.4.1%2Bdsh-0.3.0-rc.4) (2026-12-21)
-
-### Bug Fixes
-
-* **scripts:** 剥掉 pnpm 透传的前导 --，旗标不再被静默吞掉 ([1ff62d3](https://github.com/Nyasers/DSHana/commit/1ff62d3870e56c56f5cfb79b3fcb5eae8c553f59))
-
-## [1.4.0+dsh-0.3.0-rc.4](https://github.com/Nyasers/DSHana/compare/v1.4.0-rc.2%2Bdsh-0.2.3-alpha.3...v1.4.0%2Bdsh-0.3.0-rc.4) (2026-12-21)
+## [1.4.1+dsh-0.3.0-rc.4](https://github.com/Nyasers/DSHana/compare/v1.4.0-rc.2%2Bdsh-0.2.3-alpha.3...v1.4.1%2Bdsh-0.3.0-rc.4) (2026-12-21)
 
 ### Features
 
@@ -23,6 +17,7 @@
 * **deps:** @modelcontextprotocol/server 钉到 2.3.1，清掉三条 advisory ([72247a4](https://github.com/Nyasers/DSHana/commit/72247a44257785f37ed939f4d3cc0bc71c7c2609))
 * **dshana:** get 不再拉全量 session/list，并接受导入会话的裸 UUID ([529ef78](https://github.com/Nyasers/DSHana/commit/529ef78017e97c2a22e65ac96cc13358c8a4d4f2))
 * **integrations:** 把「不端出打开方式」搬到 api-workspace-files ([42edaea](https://github.com/Nyasers/DSHana/commit/42edaea25606ab4babc2a3c3fdb163ba89ec9b39))
+* **scripts:** 剥掉 pnpm 透传的前导 --，旗标不再被静默吞掉 ([1ff62d3](https://github.com/Nyasers/DSHana/commit/1ff62d3870e56c56f5cfb79b3fcb5eae8c553f59))
 * **ui:** 已在中继前缀下的地址不再挂第二层 ([0914864](https://github.com/Nyasers/DSHana/commit/0914864809c9f3495a136deecd3d752ba12a8e96))
 
 ## [1.4.0-rc.2+dsh-0.2.3-alpha.3](https://github.com/Nyasers/DSHana/compare/v1.4.0-rc.1%2Bdsh-0.2.3-alpha.3...v1.4.0-rc.2%2Bdsh-0.2.3-alpha.3) (2026-12-05)
