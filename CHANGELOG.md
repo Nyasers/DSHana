@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.4.0+dsh-0.3.0-rc.4](https://github.com/Nyasers/DSHana/compare/v1.4.0-rc.2%2Bdsh-0.2.3-alpha.3...v1.4.0%2Bdsh-0.3.0-rc.4) (2026-12-21)
+
+### Features
+
+* **chat-import:** 上传改成提交即走，不再把对话窗挂在导入上 ([806c7c6](https://github.com/Nyasers/DSHana/commit/806c7c641d181256f4f3294405f41c8619dcc314))
+* **cua:** 把 Computer Use 纳入组合层交付面 ([030db99](https://github.com/Nyasers/DSHana/commit/030db99f0e418f1ac3dcd0eb18c3dde80100ede0))
+* **dsh:** 端出 DeepSeek 官网会话导入 ([e00bea2](https://github.com/Nyasers/DSHana/commit/e00bea2d4954f955d5dca1496a2672b796d82809))
+* **dshana:** 导入改由 DSH 自己托管，加 import-status 回查 ([66c4c0e](https://github.com/Nyasers/DSHana/commit/66c4c0e4caf6f1179f8ee42bcae268e04dc8b51f))
+* **dshana:** 分块上传入口，给壳页一条能带大 body 的路 ([909c33a](https://github.com/Nyasers/DSHana/commit/909c33a700464e302c829464e62279b6bb431077))
+* **dshana:** import 动作把官网导出包送进受管 runtime ([29fb613](https://github.com/Nyasers/DSHana/commit/29fb613055572679c2cc5b5692f6f04530438efd))
+
+### Bug Fixes
+
+* **client:** 浏览器产物补上 DSH_CLIENT_VERSION ([a66fad6](https://github.com/Nyasers/DSHana/commit/a66fad69045f27fda72d3ed7b43c65c49730bdad))
+* **deps:** @modelcontextprotocol/server 钉到 2.3.1，清掉三条 advisory ([72247a4](https://github.com/Nyasers/DSHana/commit/72247a44257785f37ed939f4d3cc0bc71c7c2609))
+* **dshana:** get 不再拉全量 session/list，并接受导入会话的裸 UUID ([529ef78](https://github.com/Nyasers/DSHana/commit/529ef78017e97c2a22e65ac96cc13358c8a4d4f2))
+* **integrations:** 把「不端出打开方式」搬到 api-workspace-files ([42edaea](https://github.com/Nyasers/DSHana/commit/42edaea25606ab4babc2a3c3fdb163ba89ec9b39))
+* **ui:** 已在中继前缀下的地址不再挂第二层 ([0914864](https://github.com/Nyasers/DSHana/commit/0914864809c9f3495a136deecd3d752ba12a8e96))
+
 ## [1.4.0-rc.2+dsh-0.2.3-alpha.3](https://github.com/Nyasers/DSHana/compare/v1.4.0-rc.1%2Bdsh-0.2.3-alpha.3...v1.4.0-rc.2%2Bdsh-0.2.3-alpha.3) (2026-12-05)
 
 ### Features
