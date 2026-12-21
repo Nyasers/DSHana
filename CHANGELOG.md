@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.1+dsh-0.3.0-rc.4](https://github.com/Nyasers/DSHana/compare/v1.4.0%2Bdsh-0.3.0-rc.4...v1.4.1%2Bdsh-0.3.0-rc.4) (2026-12-21)
+
+### Bug Fixes
+
+* **scripts:** 剥掉 pnpm 透传的前导 --，旗标不再被静默吞掉 ([1ff62d3](https://github.com/Nyasers/DSHana/commit/1ff62d3870e56c56f5cfb79b3fcb5eae8c553f59))
+
 ## [1.4.0+dsh-0.3.0-rc.4](https://github.com/Nyasers/DSHana/compare/v1.4.0-rc.2%2Bdsh-0.2.3-alpha.3...v1.4.0%2Bdsh-0.3.0-rc.4) (2026-12-21)
 
 ### Features
