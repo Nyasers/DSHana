@@ -1,6 +1,6 @@
 {
   "name": "@dshana/dsh-provider",
-  "version": "1.4.1+dsh-0.3.0-rc.4",
+  "version": "1.4.1+dsh-0.4.0-alpha.1",
   "description": "Model provider adapter: DSH inference runs through Hana inside the managed runtime.",
   "private": true,
   "type": "module",

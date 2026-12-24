@@ -4,12 +4,12 @@
   "files": [
     {
       "path": "src/client/AppFrame.tsx",
-      "upstreamSha256": "9376bd55ebbffd4f14043ca819a3a7006e627f8119454353017c4f68119f4610",
+      "upstreamSha256": "8e1f7e9f61d3663d24ea037d46372e3fec044dbac50167a8aed15a1338df612e",
       "deltaSha256": "ab931c5071ddeb8bc0ff40897c95dc927392ea385fdb7a17de920abfe0004101"
     },
     {
       "path": "src/client/AppFrame.module.css",
-      "upstreamSha256": "cc5b2ee200f817ab8fe124ff6058537f517bae8246b89d13c0914e5c8eb6f75a",
+      "upstreamSha256": "b6c3c69a3067a44f215fb1c7802ea6f068d8b056e579576676f0cdb62e8daba4",
       "deltaSha256": "6b1615ea4ceee8f2dc5a38c214f93545c5cc2a183e0a964bcc76410da9d5711e"
     }
   ]

@@ -1,23 +1,11 @@
+/**
+ * Registers workspace browsing and selection in the sidebar, conversation and reusable picker.
+ * Built-in actions use context menus. External React entries keep the Session menu slot.
+ * @see [Session row actions](../../README.md#session-row-actions)
+ */
 import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SessionMenu } from './session-actions/SessionMenu.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
-/**
- * Workspace plugin, browser half. Two registrations: WorkspaceBrowser fills
- * the sidebar shell's `sidebar.workspaces` hole (the whole browsing region),
- * and WorkspacePicker fills the conversation hero's picker hole
- * (`conversation.hero.workspace` — both hero forms). The `workspace.picker`
- * Component Factory renders the same picker for other plugins. All three read
- * real Host Workspaces through the global useWorkspaces hook, and each
- * declares its own `single` directory-flow child hole for the composed picker
- * package's client half. WorkspaceBrowser additionally declares the two Session row
- * action lists. Built-in Session menu actions contribute structured data to
- * ctx.contextMenus, while external React entries retain the legacy Slot. Dialogs and
- * the row-action notice register in `shell.overlay` (see the contract module doc). It also declares two
- * Session-row seats: the leading decoration a row renders only while its own
- * primary state is idle, and the section the row's hover card renders between
- * its relative time and its trailing status line. Export discipline:
- * packages/client/AGENTS.md.
- */
 import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SyncedConfig } from '@deepseek-ai/dsh-client-config/types'
@@ -45,11 +33,12 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 // Type-only: pulls the useSessionStatus root standard-hook merge.
 import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import {
-  type ArchiveSessionInjected, type DirectoryFlowSlotName, type ForkSessionInjected, menuOpenStateFactory, type PinSessionInjected,
-  type SessionArchiveConfirmInjected, type SessionArchiveConfirmRequest,
+  type ArchiveSessionInjected, type DirectoryFlowSlotName, type EditProjectDialogInjected, type ForkSessionInjected,
+  menuOpenStateFactory, type PinSessionInjected, type SessionArchiveConfirmInjected, type SessionArchiveConfirmRequest,
   type RenameSessionInjected, type RowToast, type RowToastInjected, type RowToastState, type SessionRenameDialogInjected,
   type WorkspaceActionRequest, type SessionIdInjected, type WorkspaceBrowserInjected, type WorkspacePickerInjected,
 } from './contract/slots.ts'
+import { EditProjectDialog } from './EditProjectDialog.tsx'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
 import { UiWorkspaceService } from './navigation.ts'
 import { createWorkspaceViewStore } from './stores.ts'
@@ -69,7 +58,7 @@ export type {
   DirectoryFlowOwnerProps, DirectoryFlowSlotName, DirectoryPickingHooks, DirectoryPickingInjected,
   MenuOpenState, RowToast, SessionDragType, SessionRenameTarget, SessionRowOwnerProps, UseMenuOpenState, WorkspaceBrowserInjected,
   SessionRowScheduleOwnerProps,
-  WorkspaceBrowserProps,
+  WorkspaceBrowserProps, WorkspaceHeaderActionOwnerProps,
   WorkspacePickerInjected, WorkspacePickerInput, WorkspacePickerProps,
 } from './contract/slots.ts'
 export type { WorkspaceKey } from './locales.ts'
@@ -145,12 +134,12 @@ const NS = 'workspace'
  * (loading/prefetch metadata, never apply sequencing) and neither owner
  * provides a waitable service. apply therefore depends on each slot
  * declaration through `slots.inject()` instead of assuming order.
- * `uiSession.sessionStatus` provides the `useSessionStatus` hook the browser rows render with, so the plugin unloads
+ * `uiSession:sessionStatus` provides the `useSessionStatus` hook the browser rows render with, so the plugin unloads
  * and reloads with it.
  */
 export const inject = ['contextMenus',
-  'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote.directoryPicker', 'layout', 'shortcuts', 'remoteAccess',
-  'uiSession', 'uiSession.sessionStatus',
+  'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote:directoryPicker', 'layout', 'shortcuts', 'remoteAccess',
+  'uiSession', 'uiSession:sessionStatus',
 ]
 
 /**
@@ -186,8 +175,15 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     if (emitsOnly) { emitIntent('row-toast', { notice: toast }); return }
     raiseToast(toast)
   }
+  // The Edit workspace dialog answers one request at a time; a later request replaces an open one.
+  const editProjectRequest = createSnapshotStore<WorkspaceId | null>(null)
+  const requestProjectEdit = (workspaceId: WorkspaceId): void => {
+    if (!ctx.remoteAccess.source('workspace', workspaceId, 'workspace/rename').getSnapshot()) return
+    editProjectRequest.set(workspaceId)
+  }
   const uiWorkspace = new UiWorkspaceService(
     ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance.actions, notify, config.recentViewLimit,
+    requestProjectEdit,
   )
   ctx.slots.provideRoot({
     hooks: { workspaces: workspaces.list },
@@ -220,12 +216,18 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     subscribe: listener => ctx.slots.subscribe(hole, listener),
   })
   const browserFlowSource = flowSource('sidebar.workspaces.directoryFlow')
+  // The header renders its action list, and makes room for it, only while the list holds an entry.
+  const headerActionCount: HostObservable<number> = {
+    getSnapshot: () => ctx.slots.entries('sidebar.workspaces.header.action').length,
+    subscribe: listener => ctx.slots.subscribe('sidebar.workspaces.header.action', listener),
+  }
   const hostInfo: HostObservable<RemoteHostFacts> = {
     getSnapshot: () => ctx.remote.$host,
     subscribe: listener => ctx.on('connection/reset', listener),
   }
   const pickerFlowSource = flowSource('conversation.hero.workspace.directoryFlow')
   const factoryFlowSource = flowSource('workspace.picker.directoryFlow')
+  const dialogsFlowSource = flowSource('workspace.dialogs.directoryFlow')
   const openSession: WorkspaceBrowserInjected['open'] = (sessionId) => {
     uiWorkspace.openSession(sessionId)
   }
@@ -372,6 +374,11 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     pendingWorkspaceAction = undefined
   }
   ctx.effect(() => cancelPendingWorkspaceAction, 'ui-workspace: 撤掉在等的工作区动作')
+  const requestWorkspaceDelete = (workspaceId: WorkspaceId, displayTitle: string): void => {
+    const workspace = workspaces.list.getSnapshot().items.find(row => row.workspaceId === workspaceId)
+    if (workspace === undefined || !ctx.remoteAccess.source('workspace', workspaceId, 'workspace/delete').getSnapshot()) return
+    workspaceActionRequest.set({ action: 'delete', workspaceId, displayTitle })
+  }
   const requestWorkspaceAction = (workspaceId: WorkspaceId, displayTitle: string, action: 'rename' | 'delete'): void => {
     cancelPendingWorkspaceAction()
     const apply = (): boolean => {
@@ -382,7 +389,8 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
         emitIntent(action === 'rename' ? 'workspace-rename' : 'workspace-delete', { workspaceId: String(workspaceId), title: displayTitle })
         return true
       }
-      workspaceActionRequest.set({ action, workspaceId, displayTitle, storedTitle: workspace.title })
+      if (action === 'rename') requestProjectEdit(workspaceId)
+      else requestWorkspaceDelete(workspaceId, displayTitle)
       return true
     }
     if (apply()) return
@@ -419,7 +427,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
         if (!value || value.notice === null || typeof value.notice !== 'object') return
         raiseToast(value.notice as RowToast)
       }),
-      // 工作区的两个框：FP 只发射，落到上游的 workspaceActionRequest（框由它驱动，在整幅面开）。
+      // 工作区的两个框：FP 只发射，整幅面落地（0.4.0 起 rename 走上游的编辑项目对话框，delete 走删除确认框）。
       registerLanding('workspace-rename', (value: any) => {
         if (!value || typeof value.workspaceId !== 'string' || !value.workspaceId) return
         requestWorkspaceAction(value.workspaceId, typeof value.title === 'string' && value.title ? value.title : value.workspaceId, 'rename')
@@ -432,6 +440,21 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     return () => { for (const dispose of disposers) dispose() }
   }, 'ui-workspace: 跨面意图的落地')
 
+  const editProjectInjected = (): EditProjectDialogInjected => ({
+    hooks: {
+      editProjectRequest, directoryFlow: dialogsFlowSource, hostInfo,
+      environments: workspaces.environments, unavailableDirectories: workspaces.unavailableDirectories,
+    },
+    settleEditProject: () => { editProjectRequest.set(null) },
+    checkFolders: (resources) => { void workspaces.checkResources(resources) },
+    saveProject: async ({ workspaceId, defaultEnvironmentId }, change) => {
+      if (change.title !== undefined) await workspaces.rename(workspaceId, change.title)
+      if (change.resources === undefined) return
+      await workspaces.updateEnvironment(defaultEnvironmentId, change.resources)
+      // A blank Session stays in the folder it was created in, so the New Session page moves to the main folder.
+      uiWorkspace.realignBlank(workspaceId)
+    },
+  })
   ctx.slots.inject('contextMenu.icon', function* () {
     for (const [key, Icon] of Object.entries({
       'workspace.rename': IconEditOutlineRegular, 'workspace.delete': IconTrashOutlineRegular,
@@ -442,10 +465,10 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     })) yield ctx.slots.register({ name: 'contextMenu.icon', key }, Icon)
   })
   ctx.effect(() => ctx.contextMenus.register({
-    id: 'workspace.rename', target: 'workspace', order: 100,
-    resolve: ({ workspaceId, displayTitle }) => ctx.remoteAccess.source('workspace', workspaceId, 'workspace/rename').getSnapshot()
-      ? [{ id: 'rename', label: ctx.locale.bind(NS)('rename'), icon: { key: 'workspace.rename' }, run: () => { requestWorkspaceAction(workspaceId, displayTitle, 'rename') } }] : [],
-  }), 'workspace: rename menu action')
+    id: 'workspace.edit', target: 'workspace', order: 100,
+    resolve: ({ workspaceId }) => ctx.remoteAccess.source('workspace', workspaceId, 'workspace/rename').getSnapshot()
+      ? [{ id: 'edit', label: ctx.locale.bind(NS)('project.edit'), icon: { key: 'workspace.rename' }, run: () => { requestWorkspaceAction(workspaceId, '', 'rename') } }] : [],
+  }), 'workspace: edit project menu action')
   ctx.effect(() => ctx.contextMenus.register({
     id: 'workspace.delete', target: 'workspace', order: 300,
     resolve: ({ workspaceId, displayTitle }) => ctx.remoteAccess.source('workspace', workspaceId, 'workspace/delete').getSnapshot()
@@ -502,7 +525,6 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     searchResultLimit: sessions.searchResultLimit,
     requestSessionRename,
     notifyArchivedNotOpenable: () => { notify({ kind: 'archivedNotOpenable' }) },
-    renameWorkspace: async (workspaceId, title) => { await workspaces.rename(workspaceId, title) },
     deleteWorkspace: async (workspaceId) => { await workspaces.delete(workspaceId) },
     insertWorkspaceBefore: async (workspaceId, beforeWorkspaceId) => {
       await workspaces.insertBefore(workspaceId, beforeWorkspaceId)
@@ -514,7 +536,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     closeAddWorkspace: shortcutControls.closeAdd,
     setDirectoryBusy: shortcutControls.directoryBusy,
     hooks: { workspaceActionRequest, contextMenuOpener: ctx.contextMenus.opener, directoryFlow: browserFlowSource, hostInfo,
-      workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog },
+      headerActionCount, workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog },
   })
   const pickerInjected = (directoryFlow: HostObservable<boolean>) => (): WorkspacePickerInjected => ({
     createWorkspace: input => workspaces.create(input),
@@ -527,6 +549,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       name: 'sidebar.workspaces',
       children: {
         'sidebar.workspaces.directoryFlow': { kind: 'single', scope: 'root' },
+        'sidebar.workspaces.header.action': { kind: 'list', scope: 'root' },
         'sidebar.workspaces.session.row.action': { kind: 'list', scope: 'root' },
         'sidebar.session.row.leading': { kind: 'list', scope: 'root', inline: true },
         'sidebar.session.row.trailing': { kind: 'list', scope: 'root', inline: true },
@@ -565,6 +588,10 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       name: 'shell.overlay', id: 'workspace.row-toast', inject: rowToastInjected,
       children: { 'workspace.toast': { kind: 'keyed', scope: 'root' } },
     }, RowActionToast)
+    yield ctx.slots.register({
+      name: 'shell.overlay', id: 'workspace.edit-project', locale: NS, inject: editProjectInjected,
+      children: { 'workspace.dialogs.directoryFlow': { kind: 'single', scope: 'root' } },
+    }, EditProjectDialog)
   })
   ctx.slots.inject('conversation.hero.workspace', () => ctx.slots.register(
     {
