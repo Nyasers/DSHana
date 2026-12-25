@@ -26,7 +26,7 @@ const EXACT_SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Z
  * 是否为精确 semver 版本串。
  * @param value 依赖规格或版本号
  */
-export function isExactSemver(value) {
+export function isExactSemver(value: unknown): value is string {
   return typeof value === "string" && EXACT_SEMVER.test(value);
 }
 
@@ -48,7 +48,7 @@ export function planProfileAlign(manifest, options) {
   const enabled = new Set(Array.isArray(bundles) ? bundles.filter((n) => typeof n === "string") : []);
   const official = new Set([...(options.officialOnDemand ?? [])].filter((n) => typeof n === "string"));
   const retired = new Set([...(options.retired ?? [])].filter((n) => typeof n === "string"));
-  const plan = [];
+  const plan: { name: string; from: string; to: string }[] = [];
   for (const [name, spec] of Object.entries(dependencies)) {
     if (!official.has(name) || retired.has(name) || !enabled.has(name)) continue;
     if (!isExactSemver(spec) || spec === runtimeVersion) continue;
@@ -66,7 +66,7 @@ export function planProfileAlign(manifest, options) {
  * @param specifier 包名（可带子路径导出）
  */
 export function resolveInstallModule(installAnchor, specifier) {
-  const anchors = [];
+  const anchors: string[] = [];
   try {
     const real = realpathSync(installAnchor);
     anchors.push(real);
@@ -74,7 +74,7 @@ export function resolveInstallModule(installAnchor, specifier) {
   } catch {
     anchors.push(installAnchor);
   }
-  let lastError = null;
+  let lastError: unknown = null;
   for (const anchor of anchors) {
     try {
       return createRequire(anchor).resolve(specifier);
@@ -94,7 +94,7 @@ export function resolveInstallModule(installAnchor, specifier) {
 export async function loadOfficialBundleLists(installAnchor) {
   const entry = resolveInstallModule(installAnchor, "@deepseek-ai/dsh-official-bundles");
   const mod = await import(/* webpackIgnore: true */ pathToFileURL(entry).href);
-  const names = new Set();
+  const names = new Set<string>();
   const add = (list) => {
     if (list === null || list === undefined) return;
     for (const item of list) {
@@ -104,7 +104,7 @@ export async function loadOfficialBundleLists(installAnchor) {
   };
   add(mod.OPTIONAL_BUNDLES);
   add(mod.OFFICIAL_ON_DEMAND_CATALOG);
-  const retired = [];
+  const retired: string[] = [];
   for (const item of mod.RETIRED_BUNDLES ?? []) {
     if (typeof item === "string") retired.push(item);
   }
@@ -137,7 +137,7 @@ function createTimeoutSignal(ms) {
 function summarizeFailure(result) {
   if (result === null || typeof result !== "object") return "没有返回结果";
   if (result.timedOut === true) return "超时";
-  const details = [];
+  const details: string[] = [];
   if (typeof result.unmet === "string") details.push(`unmet=${result.unmet}`);
   if (typeof result.output === "string" && result.output.trim() !== "") {
     const tail = result.output.trim().split(/\r?\n/).slice(-3).join(" | ");
@@ -207,8 +207,8 @@ export async function alignProfileDependencies(options) {
   const timeoutMs = options.timeoutMs ?? 90000;
   const totalTimeoutMs = typeof options.totalTimeoutMs === "number" && options.totalTimeoutMs > 0 ? options.totalTimeoutMs : 120000;
   const deadline = Date.now() + totalTimeoutMs;
-  const aligned = [];
-  const failed = [];
+  const aligned: { name: string; from: string; to: string }[] = [];
+  const failed: { name: string; from: string; to: string; reason: string }[] = [];
   for (const item of plan) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
