@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import {
   HOST_PATH_PREFIXES,
   installRequestTakeover,
+  mapRuntimeUrl,
   resolveRelaySocketUrl,
   resolveRelayUrl,
 } from "@dshana/ui/dsh-inject.ts";
@@ -55,7 +56,23 @@ test("宿主前缀（/api/apps/）与中继自身一律放行，防二次重写"
   assert.equal(relayed("/api/apps/dshana/routes/_runtime/r1/_surface/tok/api/present.host"), null);
   assert.equal(relayed("/api/apps/dshana/ui/default.html"), null);
   assert.equal(relayed(BASE.toString() + "api/present.host"), null);
+  // 已挂在中继前缀下的相对路径（`/_hana/<key>/...`）也要放行
+  assert.equal(relayed("/_hana/k1/api/present.host"), null);
   assert.deepEqual(HOST_PATH_PREFIXES, ["/api/apps/"]);
+});
+
+test("mapRuntimeUrl 不把已在中继前缀下的地址再挂一层", () => {
+  // DSH 侧代码用 document.baseURI（= 中继前缀）拼出来的绝对地址已经带着前缀，
+  // 再挂一次就是双份；chat-import 上传的 404 就是这条引起的。
+  const already = BASE.toString() + "api/deepseek-chat-import/archive?workspaceId=w1";
+  assert.equal(mapRuntimeUrl(already, BASE, PAGE).toString(), already);
+  const viaHana = BASE.origin + "/_hana/k1/api/present.host";
+  assert.equal(mapRuntimeUrl(viaHana, BASE, PAGE).toString(), viaHana);
+  // 真正需要映射的路径照旧挂前缀
+  assert.equal(
+    mapRuntimeUrl("/api/present.host", BASE, PAGE).toString(),
+    BASE.origin + BASE.pathname + "api/present.host",
+  );
 });
 
 test("非 http(s)/ws(s) 的 scheme 一律原样放行", () => {

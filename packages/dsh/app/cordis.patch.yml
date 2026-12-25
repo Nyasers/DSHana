@@ -32,6 +32,10 @@
     path: ':memory:'
     openAt: never
 
+- id: typert-loader
+  config:
+    packages: ['@deepseek-ai/dsh-file-reference']
+
 # ── Web 搜索/取回的 provider 选择 ───────────────────────────────────────────────
 #
 # 本形态把推理留在宿主（hana）里，dsh 侧只做适配器透传，不持有 DeepSeek 的模型路由凭据。上游
@@ -73,8 +77,9 @@
     #     enabled: true
     #     appVersion: !!js process.env.DSH_CLIENT_VERSION
 
-    # Host-owned authorization sampled at Agent creation. The Plugins page
-    # edits this settings namespace independently of the selected preset.
+    # Host-owned default child route and route authorization, read at each
+    # delegation. The Plugins page edits this settings namespace independently
+    # of the selected preset.
     - id: subagent-model-selection-settings
       name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'
 
@@ -109,6 +114,11 @@
     - id: ui-open-in-app
       name: '@deepseek-ai/dsh-client-ui-open-in-app'
 
+    # Renderer shared-texture bridge: the Client half provides ctx.sharedTexture where
+    # Desktop's product preload exposes textures; other documents get no service.
+    - id: shared-texture
+      name: '@deepseek-ai/dsh-shared-texture'
+
     - id: workspace
       name: '@deepseek-ai/dsh-workspace'
 
@@ -128,9 +138,11 @@
     - id: session-turn-outline
       name: '@deepseek-ai/dsh-session-turn-outline'
 
-    # Resolve bind host, SSH launch, and display once at boot, then mount the
-    # matching dual-face directory picker. Mount -native or -browse directly in
-    # an overlay to pin the interaction.
+    # Resolve bind host, SSH launch, and display once at boot, mount the
+    # matching directory-picker backend, and advertise the choice to every
+    # page; the package's browser half then fills the workspace directory flows
+    # with the matching surface Factory registered by the rows below. There is
+    # no runtime override of the sampled interaction.
     - id: directory-picker
       name: '@deepseek-ai/dsh-host-directory-picker-auto'
 
@@ -141,6 +153,12 @@
     # Session commands, cold reads, and live control over Typert Remote.
     - id: session-controller
       name: '@deepseek-ai/dsh-api-session-controller'
+
+    # dshana：上游默认 disabled；这里打开，让 Agent 能给其他会话发消息并收下回执。
+    # Optional session_send_message tool; it activates targets through the
+    # Session controller above and lets an Agent message any ordinary Session.
+    - id: tool-session-control
+      name: '@deepseek-ai/dsh-tool-session-control'
 
     # One background job's observation record streamed over Typert Remote;
     # the roster rides the session control stream above.
@@ -177,23 +195,30 @@
     # that installed plugins register, with status and recovery over Remote.
     # Credential templates and OAuth grants resolve through the credentials
     # provider, so the manager starts after it.
-    # 本形态不带 MCP 管理器（包不进 dependencies，宿主侧也不开 MCP），注释保留供上游对账：
-    # - id: mcp-manager
-    #   name: '@deepseek-ai/dsh-mcp-manager'
-    #   inject: [credentials]
+    # dshana：MCP 这层宿主不提供（宿主只兜模型推理与凭据），所以由本层自带：管理器起 mcp-client
+    # 实例、管启停与重连；服务器条目来自本包 config.servers 与插件注册；凭据模板与 OAuth 授权
+    # 走 base 层的 credentials 服务（dsh-credentials-local，托管在 $DSH_HOME/.credentials.yaml），
+    # 与宿主侧那套凭据闸分账。
+    - id: mcp-manager
+      name: '@deepseek-ai/dsh-mcp-manager'
+      inject: [credentials]
+
+    # dshana：连接器账号面与 mcp-manager 同进。它读的是管理器的服务器视图，写的是连接器账号
+    # 注册表；没有它，插件页上看不到 MCP 服务器的授权状态，也没地方发起授权。
+    # 它与 provider 账号（登录、余额、赠金，ui-settings-account 那套，未带）不是一回事。
+    # MCP connector accounts on the Plugins page; connectors register their
+    # OAuth server with `ctx.mcpAccounts`.
+    - id: mcp-account
+      name: '@deepseek-ai/dsh-mcp-account'
 
     # Workspace commands and reconnect-safe projection over Typert Remote.
     - id: workspace-controller
       name: '@deepseek-ai/dsh-api-workspace-controller'
 
+    # Inspection registry plus the process-global Host inspect providers that
+    # every preset's `tool-cordis` row reads.
     - id: cordis-host-runner
       name: '@deepseek-ai/dsh-cordis-host-runner'
-
-    # The Host inspect providers are process-global: the registry rejects a
-    # duplicate id, so they register here once and every preset's `tool-cordis`
-    # row reads them.
-    - id: cordis-inspect-providers
-      name: '@deepseek-ai/dsh-tool-cordis/host'
 
     # Ordinary provider for the parsed Web flags. Its plugin-level injection
     # waits for cmdlineArgs; no launcher metadata or special row kind is needed.
@@ -223,11 +248,10 @@
         compressionThresholdBytes: 1024
 
     # Web glue owned by this bundle: resolves the built frontend dist (an
-    # assembly fact of dsh-app, never user config), mounts the
-    # frontend-static fallback owner, registers the bash runtime variable,
-    # prints the URL line, and opens the canonical URL after the full Loader
-    # tree settles and the required-entry audit passes. Invocation-only values
-    # come from the webStartup provider; the advertised application URL is
+    # assembly fact of dsh-web-app, never user config), mounts the
+    # frontend-static fallback owner and registers the bash runtime variable.
+    # Providers contribute entry URLs; this row owns printing and browser handoff.
+    # Invocation-only values come from webStartup; the advertised URL is
     # this row's `publicUrl`, otherwise the bind-address URL.
     - id: web-runtime
       name: '@dshana/dsh-app'
@@ -235,10 +259,10 @@
       config:
         # App 内嵌场景不开系统浏览器、不往 stdout 打印 URL：前者由宿主卡片 / 流内卡承载，
         # 后者那行地址没人看。公告 URL 仍跟 --public-url（宿主不传就是 bind 地址）。
-        openBrowser: false
-        printUrl: false
         publicUrl: !!js ctx.webStartup.publicUrl
         surfaceContext: true
+        openBrowser: false
+        printUrl: false
 
     # Model context for an agent that inspects or extends the harness serving
     # this GUI: value-free prompt sections plus the current checkout and GUI
@@ -248,10 +272,11 @@
     - id: harness-dev-context
       name: '@deepseek-ai/dsh-harness-dev-context'
 
-    # The client-plugin reload chain, always mounted: it is idle until a
-    # rebuild watcher (pnpm run dev:web) actually rewrites client bundles. It
-    # is a row rather than a child of web-runtime because its node half is a
-    # client-side package, which a host-side bundle cannot import.
+    # The plugin-events stream, always mounted: it delivers graph changes,
+    # synced configuration, and rebuilt bundles (the last only while a rebuild
+    # watcher such as pnpm run dev:web rewrites client bundles). It is a row
+    # rather than a child of web-runtime because its node half is a client-side
+    # package, which a host-side bundle cannot import.
     - id: client-hmr
       name: '@deepseek-ai/dsh-client-hmr'
 
@@ -263,6 +288,14 @@
     # entry by the kernel, never fetched).
     - id: modules
       name: '@deepseek-ai/dsh-client-modules'
+
+    # Script Realm registry and its iframe provider. Neither creates a Realm
+    # until a package is script-isolated; only then does startup wait for them.
+    - id: script-realm
+      name: '@deepseek-ai/dsh-client-script-realm'
+
+    - id: script-realm-iframe
+      name: '@deepseek-ai/dsh-client-script-realm-iframe'
 
     # Owns both ends of the web transport: node half binds the gateway to the
     # webserver under /api; browser half is the fetch/SSE client. Every API
@@ -276,6 +309,12 @@
         # deployment values, for example: ['app.internal', ...ctx.webStartup.trustedHosts].
         # The listener's bind IP is accepted separately from this list.
         trustedHosts: !!js ctx.webStartup.trustedHosts
+
+    # dshana：0.2.3 把 BrowserAuth 凭据面收到了这一行（host 侧 `connection` 服务连
+    # `authenticatedUrl()` 都由它提供），宿主那层的凭据交换与中继靠它才能建起来；
+    # 它不是给「另一个浏览器登录」才需要的东西。
+    - id: authentication-token
+      name: '@deepseek-ai/dsh-host-authentication-token'
 
     # Raw Blob and ReadableStream uploads run independently of Connection's
     # RPC and generation service.
@@ -303,11 +342,35 @@
     - id: ui-layout
       name: '@deepseek-ai/dsh-client-ui-layout'
 
+    # Page media queries and the device class behind useMediaQuery and useMobile.
+    - id: ui-responsive
+      name: '@deepseek-ai/dsh-client-ui-responsive'
+
+    # Provides React, React DOM, and TanStack Virtual to the browser module
+    # table; the shell holds none of them. A composition swaps them by
+    # replacing this row.
+    - id: ui-react
+      name: '@deepseek-ai/dsh-client-ui-react'
+
+    - id: ui-slots
+      name: '@deepseek-ai/dsh-client-ui-slots'
+
+    - id: ui-primitives
+      name: '@deepseek-ai/dsh-client-ui-primitives'
+
+    - id: ui-dockkit
+      name: '@deepseek-ai/dsh-client-ui-dockkit'
+
     - id: ui-renderer
       name: '@deepseek-ai/dsh-client-ui-renderer'
 
     - id: ui-session
       name: '@deepseek-ai/dsh-client-ui-session'
+
+    # Host reading records (ctx.sessionStatus) and the Session status table behind
+    # ctx.uiSession.sessionStatus and useSessionStatus.
+    - id: ui-session-status
+      name: '@deepseek-ai/dsh-client-ui-session-status'
 
     # Unified resource model: protocol providers behind the useResource hook.
     - id: resources
@@ -331,10 +394,12 @@
     # - id: skill-office
     #   name: '@deepseek-ai/dsh-skill-office'
 
-    # The right Sidebar's document tab: bounded file reads with selectable
-    # Markdown, code, HTML, PDF, Office, and plain-text renderers.
-    - id: ui-sidebar-documentpreview
-      name: '@deepseek-ai/dsh-client-ui-sidebar-documentpreview'
+    # 文档预览（PDF / Excel / Office 一整套）：包体 12 MiB，本形态不带，dependencies 里也一并
+    # 摘掉；注释保留供上游对账。ui-chat 的 dsh.client.inject 里仍列着它，模块图里没有这一行
+    # 只会跳过（client/modules 的 arriveGraphRow），不阻塞 chat 自身的注入；chat 的 fiber
+    # inject 列表也没有 documentPreviews，所以不会挂起。代价是压缩预览与 Sidebar 的文档 tab。
+    # - id: ui-sidebar-documentpreview
+    #   name: '@deepseek-ai/dsh-client-ui-sidebar-documentpreview'
 
     # Web profiles opt in; Desktop retains sandboxed HTTP(S) Browser tabs.
     - id: ui-sidebar-browser
@@ -353,6 +418,19 @@
     - id: ui-settings-general
       name: '@deepseek-ai/dsh-client-ui-settings-general'
 
+    # 设备目录面（device-hub / ui-device-info）：上游 0.3.0 新加的宿主设备目录与浏览器设备信息读取。
+    # 本形态是单机桌面，登录只经宿主 token，没有多设备目录要管；包也不在交付面里，故注释掉供上游对账：
+    # - id: device-hub
+    #   name: '@deepseek-ai/dsh-device-hub'
+    #
+    # - id: ui-device-info
+    #   name: '@deepseek-ai/dsh-client-ui-device-info'
+
+    # 远控面（remote-connection）：上游 0.2.3 新加的客户端面，本形态没有远端宿主可连，
+    # 包也不在交付面里，故注释掉供上游对账：
+    # - id: remote-connection
+    #   name: '@deepseek-ai/dsh-client-remote-connection'
+
     # 设置里的「模型」页：本层不带（它只编辑官方两个 LLM adapter 的 settings 段，而本形态的推理
     # 一律走宿主 @dshana/dsh-provider，凭据在宿主手里；模型配置入口留在 App 设置页的「会话模型」与
     # 「默认模型」两节）；注释保留供上游对账：
@@ -365,10 +443,12 @@
     - id: ui-plugin-manager
       name: '@deepseek-ai/dsh-client-ui-plugin-manager'
 
-    # Read-only Plugin list tab in the Settings Plugins section; the built-in
-    # bundles the sidebar page leaves out are inspected here.
-    - id: ui-settings-plugin-inventory
-      name: '@deepseek-ai/dsh-client-ui-settings-plugin-inventory'
+    # dshana：连接器账号注册表的插件页分区，CLI app plugins 与 MCP connectors 共用这一张表。
+    # 本层带它是因为 MCP 那套已带：mcp-account 把服务器授权状态写进这张表，它负责把表画出来。
+    # Connector account sections on the Plugins page; CLI app plugins and MCP
+    # connectors register their accounts with `ctx.connectorAccounts`.
+    - id: ui-connector-account
+      name: '@deepseek-ai/dsh-client-ui-connector-account'
 
     - id: ui-conversation
       name: '@deepseek-ai/dsh-client-ui-conversation'
@@ -413,9 +493,35 @@
     - id: workspace-changes
       name: '@deepseek-ai/dsh-workspace-changes'
 
+    # dshana：「让 Agent 创建插件」与「个性化推荐」两套刻意不带。前者在插件页的
+    # 添加菜单里开一个创建模式（后台起 Creator 生成插件并装进 profile），后者是
+    # 回答下方那张推荐卡与设置页的「个性化推荐」开关（开关就是 action-cards 的
+    # enabled 字段）。两者都会改 profile，且要回答「谁来批准插件生成」；这里连
+    # action-cards 插槽一并关掉，因为交付面里只剩它一家贡献者；六个包一并不进
+    # dependencies（装了也没行挂）。
+    # - id: action-cards
+    #   name: '@deepseek-ai/dsh-action-cards'
+    # - id: client-ui-action-cards
+    #   name: '@deepseek-ai/dsh-client-ui-action-cards'
+    # - id: creation-recommendations
+    #   name: '@deepseek-ai/dsh-creation-recommendations'
+    # - id: client-ui-creation-recommendations
+    #   name: '@deepseek-ai/dsh-client-ui-creation-recommendations'
+    # - id: plugin-recommendations
+    #   name: '@deepseek-ai/dsh-plugin-recommendations'
+    # - id: client-ui-plugin-recommendations
+    #   name: '@deepseek-ai/dsh-client-ui-plugin-recommendations'
 
     - id: ui-workspace
       name: '@deepseek-ai/dsh-client-ui-workspace'
+
+    # Both picking surfaces register their Component Factory in every browser,
+    # independent of which backend the Host mounted; directory-picker-auto's
+    # browser half fills the workspace directory flows with the matching one.
+    - id: ui-directory-picker-browse
+      name: '@deepseek-ai/dsh-client-ui-directory-picker-browse'
+    - id: ui-directory-picker-native
+      name: '@deepseek-ai/dsh-client-ui-directory-picker-native'
 
     # Durable workflow lifecycle as an independent Chat node after the
     # existing generic workflow tool row.
@@ -457,6 +563,11 @@
     - id: ui-schedule
       name: '@deepseek-ai/dsh-client-ui-schedule'
 
+    # Session panel: the header toggle and the floating panel over the main
+    # Conversation body, with the Environment section other plugins extend.
+    - id: ui-session-panel
+      name: '@deepseek-ai/dsh-client-ui-session-panel'
+
     # Goal surface: GoalBar in the input dock over the goal session projection.
     - id: ui-goal
       name: '@deepseek-ai/dsh-client-ui-goal'
@@ -493,11 +604,17 @@
     # - id: ui-settings-session-log
     #   name: '@deepseek-ai/dsh-client-ui-settings-session-log'
 
-    # The Built-in plugins settings section: the navigation entry and the tab
-    # row the inventory tab registers into. The official configuration pages
-    # are the companion rows below.
-    - id: ui-settings-plugins
-      name: '@deepseek-ai/dsh-client-ui-settings-plugins'
+    # DeepSeek chat import: 把官网导出的 deepseek_data-*.zip 还原成本工作区里的会话
+    # （一次性搬迁，不同步）。上游默认在 Web 与桌面端都挂；本层跟。
+    # 账号来源那半不启用：本形态没有 accountUi / deepseekAccount，对话框只会出现上传 ZIP
+    # 一种来源；推理仍走宿主 @dshana/dsh-provider。
+    # 暂存目录写到 $DSH_HOME/cache：上游给的理由是系统临时目录可能由内存支撑，而一份导出
+    # 最大 5 GiB。Chat 模式预置（presets/chat.patch.yml）本层未纳入派生面，导入的会话续聊
+    # 按默认预设装配。
+    - id: deepseek-chat-import
+      name: '@deepseek-ai/dsh-deepseek-chat-import'
+      config:
+        stagingDirectory: !!js dshHomePath('cache', 'deepseek-chat-import')
 
     # The official settings pages: one companion package per host-plane
     # namespace, each registering its page into the Plugins page while the
@@ -654,11 +771,10 @@
 # The preset selection registry. The shipped preset declarations follow as
 # separate patch files under `presets/`, listed after this file in
 # `package.json` `dsh.bundle.patch`.
-- insert:
-    - id: agent-preset-registry
-      name: '@deepseek-ai/dsh-agent-preset-registry'
-      config:
-        default: standard
+- id: agent-preset-registry
+  disabled: false
+  config:
+    default: standard
 
 # ── 本层对官方 base 行的停用 ─────────────────────────────────────────────────
 

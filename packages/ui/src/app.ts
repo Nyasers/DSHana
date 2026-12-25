@@ -5,8 +5,8 @@
 //
 // 相对资源纪律：经 <script type="module" src="./app.js"> 相对引入，
 // 页面内不出现根路径绝对 URL。浏览器 SDK = 官方 @hana/plugin-sdk（devDependencies，
-// file:vendor/hana-app-sdk/hana-plugin-sdk-0.0.0.tgz），构建期由 rspack 静态打进本文件（见
-// packages/ui/src/rspack.config.mts）——浏览器 ESM 不解析裸包名（宿主不注入 importmap），所以依赖
+// file:vendor/hana-app-sdk/hana-plugin-sdk-0.0.0.tgz），构建期由 rolldown 静态打进本文件（见
+// packages/ui/src/rolldown.config.mts）——浏览器 ESM 不解析裸包名（宿主不注入 importmap），所以依赖
 // 由打包器 resolve、产物自包含，不在 dist/ui 另放 vendored 拷贝。
 //
 // 本文件只管 main / default / sidebar 三个面。**会话卡（stream 面）不在这里**：
@@ -571,7 +571,7 @@ import {
   //   default —— full（整幅 DSH UI）与 detached（拆窗）共用一页，内容一样；
   //   main    —— 主卡，无 DSH 侧栏（侧栏归 FP）；
   //   sidebar —— FP，只有侧栏；
-  //   stream  —— 只读会话流，只有中列（输入位收起），会话按 ?sid= 钉住或跟随跨面选中。
+  //   stream  —— 只读会话流，中列 + 右列（无 DSH 侧栏），会话按 ?sid= 钉住或跟随跨面选中。
   // 另有 settings（App 自己的设置页，不注入 DSH），它是宿主设置标签页的面，不属于上面几态。
   // 映射到 DSH 侧上游的角色词由 face-role.ts 给：default→standalone、sidebar→navigation、
   // main/settings→workspace、stream→stream。

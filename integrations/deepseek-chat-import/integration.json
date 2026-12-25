@@ -1,0 +1,23 @@
+{
+  "package": "@deepseek-ai/dsh-deepseek-chat-import",
+  "upstreamDir": "packages/account/deepseek-chat-import",
+  "halves": {
+    "client": true,
+    "server": {
+      "entry": "src/index.ts",
+      "out": "lib/index.js"
+    }
+  },
+  "files": [
+    {
+      "path": "src/index.ts",
+      "upstreamSha256": "e53e95172291dc04e91dc205e3e9f0f5282ec8265380fdc1c2c5109d1953df97",
+      "deltaSha256": "390cf7d31638713dc64d9e0432f328b3054f9a33e9a052a663bd145fba80c84a"
+    },
+    {
+      "path": "src/client/upload.ts",
+      "upstreamSha256": "085a6b8ddf6b16af0f8439def2e204e97aa07d0c61a12784bcff97e4686e81ea",
+      "deltaSha256": "5630965b900b89b485f88bda1da911c4f634ad82e2b6e015a5cba76199cee98c"
+    }
+  ]
+}

@@ -9,7 +9,7 @@
 //   · 工位清单（stagingManifest）：驱动 .tmp/pkg-root/ 里那次干净安装，运行时依赖从 host 的
 //     内核声明派生（shipDependencies，剔除 workspace 在仓项）。它只活在工位里，装完随工位一起
 //     清掉，不进包。
-import { readPkg, shipDependencies } from "../../shared/version.mts";
+import { readPkg, shipDependencies, shipOptionalDependencies } from "../../shared/version.mts";
 
 /** 工位项目的名字（只为 pnpm 记名；装机侧读的是 manifest.json）。 */
 const PKG_NAME = "dshana";
@@ -25,7 +25,14 @@ const PKG_NAME = "dshana";
  * 而这棵树是直接进 zip 的。
  */
 export function stagingManifest(version: string): Record<string, unknown> {
-  return { name: PKG_NAME, version, type: "module", packageManager: repoPackageManager(), dependencies: shipDependencies() };
+  return {
+    name: PKG_NAME,
+    version,
+    type: "module",
+    packageManager: repoPackageManager(),
+    dependencies: shipDependencies(),
+    optionalDependencies: shipOptionalDependencies(),
+  };
 }
 
 /** 仓库根的 packageManager 声明（全链唯一的 pnpm 版本事实源）。 */

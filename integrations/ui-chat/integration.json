@@ -4,7 +4,7 @@
   "files": [
     {
       "path": "src/client/chat/use-chat-scroll.ts",
-      "upstreamSha256": "3e67faa1367f4fa3e3f4c0ff7c8a2f25e9f26438d54d3792a8d0b44e5e47409d",
+      "upstreamSha256": "13e4fbb0f2084d34f3ae8b2a866e242f39034094e1451f0ea3f6d06ea5fa0fcc",
       "deltaSha256": "3f0101dd83ddc30224b338c4e7cbc1e21b43ebed2bf2342ff7a03d77e83bf675"
     }
   ]

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Nyasers
 //
-// packages/app/src/cordis/client-config.mts — cordis 子插件 client 半共享 preset（tsdown）
+// packages/app/src/cordis/client-config.mts — cordis 子插件 client 半共享 preset（rolldown）
 // 学官方 dsh（packages/client/tsdown.client.ts clientBundle 预设）：每包自持构建描述
 // （packages/<pkg>/cordis.config.mjs 的 client 字段），本 preset 生成并执行
-// tsdown 打包。输出 closure-factory 自注册 client bundle：
+// rolldown 打包。输出 closure-factory 自注册 client bundle：
 //   format cjs + outputOptions intro/banner/footer →
 //     intro:  var module = { exports: {} }; var exports = module.exports;
 //     banner: window.__ModuleLoader__.load({ id: "<pkg>", factory: (require) => {
@@ -16,9 +16,9 @@
 // 资源/编译面（client 描述可选字段，见各包 cordis.config.mjs）：
 //   externals: loader 模块表 require 解析清单（默认 react 系；集成层编译 ui-layout 时另加
 //     @deepseek-ai/dsh-client-store——平台 seed，与官方 ui-layout bundle 同款外部）
-//   defines:   tsdown define（编译期常量替换；各包自声明）
+//   defines:   rolldown define（编译期常量替换；各包自声明）
 // 资源内联："./x.css?inline" / "./x.svg?inline" 文本内联虚拟模块（通用文本 loader，
-//   规避 tsdown css-guard：虚拟 id 不以 .css 结尾——官方同款加 .mjs 后缀）；
+//   虚拟 id 不以 .css 结尾，避免被打包器当样式模块）；
 //   "./x.module.css"（官方 TSX 组件 CSS Modules 语义，集成层编译官方
 //   ui-layout AppFrame 等源码需要）→ css-modules 虚拟模块（默认导出 local→带包命名空间
 //   前缀的 class 映射 + 模块执行时注入 <style data-plugin-css>，纯运行时无 React 路径）。
@@ -30,8 +30,8 @@
 // tsdown.client.ts 同款 define 姿势；产物无源码内嵌内容字符串（全部走正常构建）。
 //
 // 消费方：packages/app/src/cordis.ts（package.json build:cordis）编排。
-// tsdown 为 devDep（构建工具不进运行时依赖）。
-import { build } from "tsdown";
+// rolldown 为 devDep（构建工具不进运行时依赖）。
+import { rolldown } from "rolldown";
 import { dirname, extname, join, resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -40,6 +40,9 @@ import selectorParser from "postcss-selector-parser";
 import valueParser from "postcss-value-parser";
 
 import { minifyCss } from "../../../../scripts/build/minify-assets.mts";
+
+/** 仓库包版本：浏览器产物里 `process.env.DSH_CLIENT_VERSION` 的取值。 */
+const CLIENT_BUILD_VERSION = JSON.parse(readFileSync(new URL("../../../../package.json", import.meta.url), "utf8")).version as string;
 
 /** client 半入口解析：调用方给了具体文件就用它；否则 client.ts 优先，退到 client.js。
  * 产物名始终是 client.js（__ModuleLoader__ 按包名注册的那个文件）。 */
@@ -53,7 +56,11 @@ function clientEntry(pkgDir, entry) {
 const INLINE_QUERY = "?inline";
 const TEXT_PREFIX = "\0hanako-text:";
 const CSS_PREFIX = "\0hanako-css:";
-const VIRTUAL_SUFFIX = ".mjs"; // 规避 tsdown css-guard（匹配 .css 结尾 id，官方同款）
+// 全局样式（无 ?inline、非 .module.css）：0.2.3 起上游 ui-theme 改成直写 `import '../styles/x.css'`，
+// 官方链在自己的 tsdown preset 里用 global-css 虚拟模块收下并注入；本链没有那层，
+// 不接管就会整份样式消失（圆角、色板、滚动条全没）。
+const GLOBAL_CSS_PREFIX = "\0hanako-global-css:";
+const VIRTUAL_SUFFIX = ".mjs"; // 虚拟 id 不以 .css 结尾，避免被打包器当样式模块
 
 // 通用文本内联虚拟模块："./x.css?inline" / "./x.svg?inline" → export default 文本
 const textInlinePlugin = {
@@ -309,12 +316,75 @@ function createCssModulePlugin(id, emitted: CssClassRecord[] = [], pkgDir) {
   };
 }
 
+// 全局 CSS 虚拟 loader："./x.css"（非 module、非 ?inline）→ 样式文本注入 style 标签（幂等）。
+// 与 css-modules 的差别：选择器原样保留（全局语义），只内联本地资产与压一遍文本。
+function createGlobalCssPlugin(id) {
+  return {
+    name: "hanako-global-css",
+    resolveId(source, importer) {
+      if (!source.endsWith(".css")) return null;
+      if (source.includes("?")) return null;
+      if (source.endsWith(".module.css")) return null;
+      if (!importer) return null;
+      const abs = resolve(dirname(importer), source);
+      return GLOBAL_CSS_PREFIX + abs + VIRTUAL_SUFFIX;
+    },
+    load(virtualId) {
+      if (!virtualId.startsWith(GLOBAL_CSS_PREFIX)) return null;
+      const file = virtualId.slice(GLOBAL_CSS_PREFIX.length, -VIRTUAL_SUFFIX.length);
+      const css = readFileSync(file, "utf8");
+      return globalCssSource(id, file, css);
+    },
+  };
+}
+
+// 全局样式虚拟模块源码：文本注入 <style>（去重键与 css-modules 同一套）。
+function globalCssSource(id, fileId, css) {
+  let text = css;
+  // 本地资产内联：注入的是 <style> 文本，相对 URL 按页面解析，不内联必然取不到。
+  const root = postcss.parse(css, { from: fileId });
+  root.walkDecls((decl) => {
+    if (!decl.value || !decl.value.includes("url(")) return;
+    const parsed = valueParser(decl.value);
+    let touched = false;
+    parsed.walk((node) => {
+      if (node.type !== "function" || node.value.toLowerCase() !== "url") return;
+      const inner = node.nodes && node.nodes[0];
+      const raw = inner ? inner.value : "";
+      const quote = inner && inner.type === "string" ? inner.quote || "" : "";
+      const full = valueParser.stringify(node);
+      const inlined = inlineAssetUrl(full, quote, raw, fileId);
+      if (inlined === full) return;
+      const innerText = /^url\(([\s\S]*)\)$/.exec(inlined);
+      if (innerText) {
+        (node as any).nodes = [{ type: "word", value: innerText[1] }];
+        touched = true;
+      }
+    });
+    if (touched) decl.value = parsed.toString();
+  });
+  text = minifyCss(root.toString());
+  const tagId = styleTagId(id, fileId);
+  return [
+    "const css = " + JSON.stringify(text) + ";",
+    "const tagId = " + JSON.stringify(tagId) + ";",
+    "if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(tagId) + ']') === null) {",
+    "  const tag = document.createElement('style');",
+    "  tag.dataset.plugin = " + JSON.stringify(id) + ";",
+    "  tag.dataset.pluginCss = tagId;",
+    "  tag.textContent = css;",
+    "  document.head.appendChild(tag);",
+    "}",
+    "export default css;",
+  ].join("\n");
+}
+
 /**
  * 打一个包的 client 半（closure-factory 自注册 bundle）。
  * @param {object} opts - { id, pkgDir, outDir, externals, defines }：id = 包名（注册与
  *   注入 style 标记用）；pkgDir = 包源码目录（entry = pkgDir/client.js）；outDir = 产物目录
- *   目标（与 rspack 服务端半同目录共存，只写 client.js）；externals = loader 模块表
- *   require 解析清单（默认 react 系）；defines = 包级 tsdown define 常量（合并进环境
+ *   目标（与服务端半同目录共存，只写 client.js）；externals = loader 模块表
+ *   require 解析清单（默认 react 系）；defines = 包级 define 常量（合并进环境
  *   默认 define）。
  */
 export async function buildClientBundle({ id, pkgDir, outDir, externals = ["react", "react/jsx-runtime"], defines = {}, entry = "client.js", alias = {} }) {
@@ -324,35 +394,41 @@ export async function buildClientBundle({ id, pkgDir, outDir, externals = ["reac
   const envDefines = {
     "process.env": "{}",
     "process.env.NODE_ENV": JSON.stringify("production"),
+    // 官方链由 scripts/client-build-environment.ts 注入仓库版本，本链没有那一层：不给值
+    // 时 `process.env.DSH_CLIENT_VERSION` 落在空对象上恒 undefined，读它的行整行消失
+    // （设置页「版本与更新」只剩标题就是这个）。取值与官方同一个事实源：仓库 package.json。
+    "process.env.DSH_CLIENT_VERSION": JSON.stringify(CLIENT_BUILD_VERSION),
   };
   // 本次构建生成的全部 class 名（→ 源文件）：构建期的类名唯一性闸读它。
   const cssClasses: CssClassRecord[] = [];
-  await build({
-    name: id + "/client",
-    entry: { client: clientEntry(pkgDir, entry) },
-    outDir,
-    format: "cjs",
+  const bundle = await rolldown({
+    input: { client: clientEntry(pkgDir, entry) },
     platform: "browser",
-    dts: false,
-    clean: false,
-    sourcemap: false,
-    minify: true, // 与 rspack 链 minimize 对齐：产物即时压缩（pack terser 二次压缩兜底）
-    define: { ...envDefines, ...defines }, // 包级 defines 覆盖环境默认（如 DSH_CLIENT_TITLE）
+    // 只有 loader 模块表答得上的那几个保持外部（编译成对 factory 参数 require 的调用），其余内联。
+    external: (spec) => externals.includes(spec),
+    transform: { define: { ...envDefines, ...defines } }, // 包级 defines 覆盖环境默认（如 DSH_CLIENT_TITLE）
     // 待内联库的解析别名（specifier → 绝对文件路径）。为什么需要：pnpm 在 Windows 长路径
     // 下把实体放进带哈希的 .pnpm 目录，而根级链接指向一个不存在的名字（dangling）——
     // 从 stages 目录向上走到的 <repo>/node_modules/<pkg> 因此解不开。调用侧（integrations.mts）
     // 对**待内联**的 specifier 用 .pnpm/node_modules/<name> 解析后传进来。
-    alias,
-    deps: {
-      neverBundle: (spec) => externals.includes(spec), // requested 保持外部，其余内联
-    },
-    plugins: [textInlinePlugin, createCssModulePlugin(id, cssClasses, pkgDir)],
-    outputOptions: {
+    resolve: { alias },
+    plugins: [textInlinePlugin, createCssModulePlugin(id, cssClasses, pkgDir), createGlobalCssPlugin(id)],
+    logLevel: "warn",
+  });
+  try {
+    await bundle.write({
+      dir: outDir,
+      format: "cjs",
       entryFileNames: "client.js",
+      // 产物即时压缩（pack 里的二次压缩兜底）。
+      minify: true,
+      sourcemap: false,
       banner: "window.__ModuleLoader__.load({ id: " + JSON.stringify(id) + ", factory: (require) => {",
       footer: "return module.exports; } });",
       intro: "var module = { exports: {} }; var exports = module.exports;",
-    },
-  });
+    });
+  } finally {
+    await bundle.close();
+  }
   return { id, out: join(outDir, "client.js"), cssClasses };
 }

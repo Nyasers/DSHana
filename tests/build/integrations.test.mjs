@@ -262,6 +262,17 @@ test("extractRequires：无 factory banner 时不炸、空输入得空表", () =
   assert.deepEqual(extractRequires(null), []);
 });
 
+test("extractRequires：字符串与注释里的同形文本不算依赖", () => {
+  const bundle = `window.__ModuleLoader__.load({ id: "pkg", factory: (r) => { const a = r("react"); const fake = 'r("clsx")'; // r("zustand")
+  return a; } });`;
+  assert.deepEqual(extractRequires(bundle), ["react"]);
+});
+
+test("extractRequires：嵌套函数里同名参数的调用不算依赖", () => {
+  const bundle = 'window.__ModuleLoader__.load({ id: "pkg", factory: (e) => { var a = e("react"); function inner(e) { return e("hidden") } return { a, inner }; } });';
+  assert.deepEqual(extractRequires(bundle), ["react"]);
+});
+
 test("sourceSpecifiers：值导入与 `import type` 分开记，同词以值为准", () => {
   const root = mkdtempSync(join(tmpdir(), "hana-specs-"));
   try {
@@ -350,25 +361,48 @@ test("sourceSpecifiers：`import type from \"x\"`是默认导入名叫 type，�
   }
 });
 
-test("sourceSpecifiers：声明正则不跨行，前一行注释不会把 type 关键字吃掉", () => {
+test("sourceSpecifiers：注释里的 import 字样不算，紧随其后的 import type 仍算类型", () => {
   const root = mkdtempSync(join(tmpdir(), "hana-specs5-"));
   try {
     const src = join(root, "src");
     mkdirSync(src, { recursive: true });
-    // 真实现场（client-hmr 的 index.ts）：注释行以单词 imports 开头，下一行才是 import type
+    // 真实现场（client-hmr 的 index.ts）：块注释里以单词 imports 开头的那行紧跟着真实 import
     writeFileSync(
       join(src, "a.ts"),
       [
+        "/**",
         " * imports carry the clientModules/webServer Context merges.",
+        " */",
         "import type { ClientArtifactBaseline } from '@deepseek-ai/dsh-client-modules'",
       ].join("\n"),
     );
     const r = sourceSpecifiers(src);
-    assert.ok(
-      r.types.has("@deepseek-ai/dsh-client-modules"),
-      "跨行匹配会把 type 吃进中间段，把类型导入误判成值导入",
-    );
+    assert.ok(r.types.has("@deepseek-ai/dsh-client-modules"), "注释里的字样不能被当成声明");
     assert.ok(!r.values.has("@deepseek-ai/dsh-client-modules"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("sourceSpecifiers：多行 import 的 specifier 不会漏", () => {
+  const root = mkdtempSync(join(tmpdir(), "hana-specs6-"));
+  try {
+    const src = join(root, "src");
+    mkdirSync(src, { recursive: true });
+    // 真实现场（ui-plugin-manager 的 plugin-reference.ts）：跨行写的 import 被漏掉后会留成外部 require
+    writeFileSync(
+      join(src, "b.ts"),
+      [
+        "import {",
+        "  readPluginReference,",
+        "  writePluginReference,",
+        "} from '@deepseek-ai/dsh-plugin-manager/grammar'",
+        "import { type Mixin } from 'type-only-multiline'",
+      ].join("\n"),
+    );
+    const r = sourceSpecifiers(src);
+    assert.ok(r.values.has("@deepseek-ai/dsh-plugin-manager/grammar"), "多行值导入必须进 values");
+    assert.ok(r.types.has("type-only-multiline"), "多行全类型导入进 types");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

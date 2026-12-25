@@ -24,6 +24,7 @@
 //   1 有新版本，两侧就绪，可以跟
 //   2 有新版本，但只有一侧或都没有就位（等）
 //   3 出错（取不到 registry、pin 未声明等）
+import { hasFlag } from "../shared/cli-args.mts";
 import { isDirectRun } from "../shared/run.mts";
 import { dshPin, readHostPkg, readPkg } from "../shared/version.mts";
 import { compareSemverDesc, packument, probe } from "./dsh-sync-probe.mts";
@@ -123,7 +124,7 @@ function render(r: WatchResult): void {
 }
 
 async function main(): Promise<void> {
-  const asJson = process.argv.includes("--json");
+  const asJson = hasFlag("--json");
   try {
     const result = await watch();
     if (asJson) console.log(JSON.stringify(result, null, 2));

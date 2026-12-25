@@ -28,6 +28,7 @@ import fs from "fs-extra";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
+import { argValue } from "../shared/cli-args.mts";
 import { ROOT } from "../shared/root.mts";
 import { contractAssetSource, manifestPath } from "../shared/contract-assets.mts";
 const RELEASES = join(ROOT, "releases");
@@ -53,16 +54,6 @@ interface Entry {
   compatibility?: { minAppVersion?: string };
   icon?: string;
   archive: Archive;
-}
-
-/** --flag value / --flag=value 两种写法。 */
-function arg(name: string): string | null {
-  const argv = process.argv.slice(2);
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === name) return argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : null;
-    if (argv[i].startsWith(`${name}=`)) return argv[i].slice(name.length + 1);
-  }
-  return null;
 }
 
 /** 图标 data URI：manifest.icon 是包根相对路径，源在 App 域（packages/app/src/<icon>）——落位规则见
@@ -93,7 +84,7 @@ function buildEntry(zipName: string): Entry {
     kind: KIND,
     id: manifest.id,
     name: manifest.name || manifest.id,
-    publisher: arg("--publisher") || pkg.publisher || pkg.name || manifest.id,
+    publisher: argValue("--publisher") || pkg.publisher || pkg.name || manifest.id,
     description: typeof manifest.description === "string" ? manifest.description : "",
     version: manifest.version,
     permissions: (Array.isArray(manifest.capabilities) ? manifest.capabilities : []).map((capability: string) => ({ capability })),
@@ -117,7 +108,7 @@ function buildEntry(zipName: string): Entry {
 function main(): void {
   const manifest = fs.readJsonSync(manifestPath(ROOT));
   const version: string = manifest.version;
-  const target = arg("--target") || "universal";
+  const target = argValue("--target") || "universal";
   if (target !== "universal") {
     // 条目当前只指 universal：官方格式的 item 只有 archive.url、没有平台维度，
     // 多平台包挤不进同一条；指向某个平台包会让其它平台的机器装到不合身的包。

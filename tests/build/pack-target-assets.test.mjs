@@ -8,7 +8,7 @@
 //   1. 解析器对锁的 `packages:` 段认得出平台切分条目（拿一段内联夹具当样本，不依赖仓库锁的形态）；
 //   2. 目标矩阵的三种粒度是同一份矩阵的投影——平台包并集 = 双架构包并集 = 通用包；
 //   3. 目标矩阵与 release.yml 的矩阵/必需清单两处各自表达，仍要对得上。
-// 注：仓库锁含 devDependencies（rspack / rolldown / typescript 同样按平台切分），
+// 注：仓库锁含 devDependencies（swc / rolldown / typescript 同样按平台切分），
 // 所以它只当「任意一份形态真实的输入」用——真正随包的资产由 pack 那一刻的物化锁决定。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -244,11 +244,11 @@ test("平台树扫描下探嵌套 node_modules，dropStaleLibc 按真实路径�
   }
 });
 
-test("平台资产不包含构建面工具：rspack / rolldown / typescript 的平台件只该出现在仓库锁里", () => {
+test("平台资产不包含构建面工具：swc / rolldown / typescript 的平台件只该出现在仓库锁里", () => {
   // 这条闸是「派生必须以物化锁为源」的反向证据：仓库锁含 devDeps，直接拿它派生会把这些收进来。
   // 真出包时源是物化锁（只含生产闭包），它们不在；这里钉住这个差别，防止有人把源换回仓库锁。
   const universal = new Set(platformAssetsFor(LOCK_TEXT, targetSpec("universal")));
-  for (const buildOnly of ["@rspack/binding-win32-x64-msvc", "@typescript/typescript-win32-x64"]) {
+  for (const buildOnly of ["@swc/core-win32-x64-msvc", "@typescript/typescript-win32-x64"]) {
     assert.ok(universal.has(buildOnly), `${buildOnly} 应能被仓库锁派生出来（说明派生源是仓库锁会误收）`);
   }
 });

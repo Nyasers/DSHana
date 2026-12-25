@@ -144,8 +144,10 @@ export const INTENT_SPECS = {
   selection: {
     nature: "state",
     normalize: (raw) => normalizeIntent("selection", raw),
-    // FP 与主卡发射、（未钉住的）会话流卡只读跟随：三面参与，整幅面与设置页不参与。
-    faces: ["navigation", "workspace", "stream"],
+    // FP 与主卡发射、（未钉住的）会话流卡只读跟随。整幅面（standalone）也参与：它现在是
+    // 可独立打开的卡，主卡切会话时它得跟随；它自己切会话时原本只能靠 DSH 写 localStorage
+    // 单向往外传，反向一条路也没有（听不到主卡的选择）。设置页不参与，它不注入 DSH。
+    faces: ["navigation", "workspace", "standalone", "stream"],
   },
   "session-rename": {
     nature: "command",
