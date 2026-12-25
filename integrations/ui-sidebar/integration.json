@@ -4,12 +4,12 @@
   "files": [
     {
       "path": "src/client/SidebarRoot.tsx",
-      "upstreamSha256": "99afedce21a93471b94f6bd205e5072bac14bb4d228755e4ae1220bd78f5adff",
+      "upstreamSha256": "21bf1b0a892f8f434660f1ad0221b57cf055a97f6e65b345cbb653dc793cc63a",
       "deltaSha256": "84021df40cb0a3da76c37c50dd99cc2be55575bbddff031d1c1e31c6143236eb"
     },
     {
       "path": "src/client/SidebarRoot.module.css",
-      "upstreamSha256": "8ec2d391c9ba971838d0b3f17b4ba35014cef065f47e7c807331dfe3424fc15b",
+      "upstreamSha256": "0ff91df9dd6b3658903ef85d7c10337903021fc1ad723252915b9c7cca641fe9",
       "deltaSha256": "7b81c10a8763a4695d366f4cc803941b019d27aaf0d04cccd99b721167c062b5"
     }
   ]

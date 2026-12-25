@@ -3,7 +3,8 @@
 //
 // packages/tools/src/actions/open.ts — dshana open：开一个 DSH 子代理并交首件活
 //
-// 语义对齐 subagent 的「创建即带任务」：新建 DSH 会话 + 立即提交首条 prompt（task/cwd 必填），
+// 语义对齐 subagent 的「创建即带任务」：新建 DSH 会话 + 立即提交首条 prompt（task 必填；cwd
+// 缺省取调用会话的工作区目录，显式值优先），
 // 固定异步，结果作为后台结果回投来源会话。提交链见 packages/session/src/session-run.ts
 // （ctx.tasks.create → 受管 runtime 就绪 → session.create（带模型）→ 绑定回写宿主任务记录 → prompt）。
 //
@@ -17,10 +18,10 @@ import { timeout, reasoningEffort, provider, model } from "../shared/fields.ts";
 import type { ToolCtx } from "@dshana/shared/host.ts";
 import type { ToolInputBase, ToolResult } from "../shared/types.ts";
 
-/** open 入参：task/cwd 必填（语义对齐 subagent 的“创建即带任务”）。 */
+/** open 入参：task 必填；cwd 可选（缺省取调用会话的 context.workspace.cwd）。 */
 export interface OpenInput extends ToolInputBase {
   task: string;
-  cwd: string;
+  cwd?: string;
   label?: string;
   timeout?: number;
   agentPreset?: string;
@@ -40,7 +41,10 @@ export const readOnly = false;
 
 export const fields = {
   task: z.string().describe("First task for the sub-agent"),
-  cwd: z.string().describe("Absolute sandbox working directory (required; no fallback)"),
+  cwd: z
+    .string()
+    .optional()
+    .describe("Absolute working directory; omit to use the calling session's workspace cwd"),
   label: z.string().optional().describe("Optional display name"),
   agentPreset: z.string().optional().describe("Agent preset (names defined by DSH)"),
   timeout,

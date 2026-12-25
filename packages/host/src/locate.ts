@@ -8,7 +8,7 @@
 //   @deepseek-ai/dsh/lib/profile-boot-*.js（带构建 hash 产物名，枚举试 runProfile 导出）
 //   @deepseek-ai/dsh-app-boot（createRequire 沿 dsh 包解析；回退 .pnpm 枚举）
 // 与 v1 的差异只在「dsh 包根」从插件根 node_modules 换成受管 runtime 的 depsRoot；
-// 动态 import 必须 /* webpackIgnore: true */（rspack 保留原生 import()，运行时绝对路径
+// 动态 import 必须 /* webpackIgnore: true */（rolldown 保留原生 import()，运行时绝对路径
 // file:// URL 不经 bundler chunk runtime——与 v1 同注释纪律）。
 import { createRequire } from "node:module";
 import { readdirSync, existsSync, readFileSync } from "node:fs";

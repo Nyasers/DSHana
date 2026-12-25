@@ -45,9 +45,10 @@ import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { argValue, hasFlag } from "../shared/cli-args.mts";
 import { ROOT } from "../shared/root.mts";
-import { errText } from "../shared/err-text.mts";
 import { manifestPath } from "../shared/contract-assets.mts";
+import { errText } from "../shared/err-text.mts";
 
 /** 取件用的临时目录：在 .cache/ 下（已 gitignore），用完即删，不留痕。 */
 const SCRATCH = join(ROOT, ".cache", "market-pr");
@@ -67,17 +68,8 @@ interface Enrollment {
   upstream: string;
 }
 
-function arg(name: string): string | null {
-  const argv = process.argv.slice(2);
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === name) return argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : null;
-    if (argv[i].startsWith(`${name}=`)) return argv[i].slice(name.length + 1);
-  }
-  return null;
-}
-
-const noWait = process.argv.includes("--no-wait");
-const outDir = arg("--out");
+const noWait = hasFlag("--no-wait");
+const outDir = argValue("--out");
 const log = (m: string): void => console.error(`[market-pr] ${m}`);
 
 /** 无代理环境下跑 gh，并给 git 固定 HTTP/1.1。
@@ -457,12 +449,12 @@ export function buildEnrollmentBody(input: {
 async function main(): Promise<void> {
   const enr = fs.readJsonSync(join(ROOT, "market", "enrollment.json")) as Enrollment;
   // Changes 段的内容由作者给：--changes 直给文本，--changes-file 读文件（多行 diff 块走后者方便）。
-  const changesFile = arg("--changes-file");
-  const changesText = changesFile ? String(fs.readFileSync(resolve(changesFile), "utf8")) : arg("--changes");
+  const changesFile = argValue("--changes-file");
+  const changesText = changesFile ? String(fs.readFileSync(resolve(changesFile), "utf8")) : argValue("--changes");
   const manifest = fs.readJsonSync(manifestPath(ROOT)) as { version: string };
   const versioned = !VERSIONLESS_KINDS.has(enr.kind);
   // 默认 tag 只有带版本的扩展推得出来（`v<manifest 版本>`）；skill / recipe 没有版本号，必须显式给 --tag。
-  const tag = arg("--tag") || (versioned ? `v${manifest.version}` : null);
+  const tag = argValue("--tag") || (versioned ? `v${manifest.version}` : null);
   if (!tag) {
     throw new Error(
       `${enr.kind} 没有版本号（按内容哈希更新），默认 tag 推不出来——用 --tag 指定 Release tag（形如 recipe-2026-10-08）`,

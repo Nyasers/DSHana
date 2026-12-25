@@ -33,14 +33,15 @@ const CARD_ASPECT_RATIO = "32:1";
 const CARD_TITLE = "DSHana";
 
 /** 会话卡的动作面（写进 route 的 act=，卡页据此渲染状态字样）。 */
-export type SessionCardAction = "open" | "reply";
+export type SessionCardAction = "open" | "reply" | "steer";
 
 /** sessionCard 的入参：提交成功后拿到的定位信息。 */
 export interface SessionCardInput {
   action: SessionCardAction;
   sessionId: string;
-  taskId: string;
-  /** 后台结果的投递档位（与工具回执 details.dsh.delivery 同一个值）。 */
+  /** 这条卡对应的宿主任务；插话（steer）不建任务，凭证路径下也拿不到句柄，那就不带。 */
+  taskId?: string | null;
+  /** 后台结果的投递档位（与工具回执 details.dsh.delivery 同一个值）。插话没有自己的档位。 */
   delivery?: string | null;
   cwd?: string | null;
 }
@@ -65,16 +66,19 @@ export function sessionCard({ action, sessionId, taskId, delivery, cwd }: Sessio
     // 已经发出的卡也生效（它们每次打开都重新取那一页）。
     "act=" + action,
     "sid=" + encodeURIComponent(sessionId),
-    // tid 只作展示与备查：入口行把它写在副行上。
-    "tid=" + encodeURIComponent(taskId),
   ];
+  // tid 只作展示与备查：入口行把它写在副行上。没有句柄（插话的凭证路径）就不带这一格，
+  // 入口行按空值把整行收起来。
+  if (taskId) params.push("tid=" + encodeURIComponent(taskId));
   if (cwd) params.push("cwd=" + encodeURIComponent(cwd));
+  const blurb = [sessionId.slice(0, 12) + "… · " + (cwd || "未指定工作目录")];
+  if (taskId) blurb.push("taskId " + taskId);
+  if (delivery) blurb.push("结果按 " + delivery + " 档投递");
   return {
     pluginId: APP_ID,
     route: SESSION_CARD_ROUTE + "?" + params.join("&"),
     title: CARD_TITLE,
-    description: sessionId.slice(0, 12) + "… · " + (cwd || "未指定工作目录") + " · taskId " + taskId +
-      (delivery ? " · 结果按 " + delivery + " 档投递" : ""),
+    description: blurb.join(" · "),
     aspectRatio: CARD_ASPECT_RATIO,
     // 黑板绑定的形态跟着聊天卡过去（宿主只搬 aspectRatio 与 cardForm 两个键）。
     cardForm: "flush",

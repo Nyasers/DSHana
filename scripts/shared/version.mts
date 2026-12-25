@@ -138,18 +138,31 @@ export function dshPin() {
  * 与共享底座；组合层包（packages/dsh/app）的依赖才是那 121 个表层插件包——它们以前是
  * 随官方 web-app 自己进来的（官方那份声明了同样一批），现在那一层归我们，就得由这里说。
  * 同名依赖必须同规格（通常是内核 pin 的版本），不同就当场拒——两个写手写同一个事实是漏的温床。
- * 仓内包（@dshana/*）在构建期被 rspack 内联进各自 bundle，安装树里没有对应物，也解析不了
+ * 仓内包（@dshana/*）在构建期被内联进各自 bundle，安装树里没有对应物，也解析不了
  * workspace 协议；交付面只列能物化的 registry 依赖（组合层包的 @dshana/* 由 pack 落位）。
  */
 export function shipDependencies() {
-  const deps = readHostPkg()?.dependencies ?? {};
+  return shipField("dependencies");
+}
+
+/**
+ * 交付面的平台条件依赖：内核声明与组合层包的 optionalDependencies 并集（剔除 workspace 在仓项）。
+ * cua 的平台原生包（cua-macos 只在 darwin、cua-windows 在 win32/linux）就住在这里：
+ * 不能并进 dependencies——它们带 os 约束，普通依赖在别的平台上会直接安装失败。
+ */
+export function shipOptionalDependencies() {
+  return shipField("optionalDependencies");
+}
+
+function shipField(field: "dependencies" | "optionalDependencies") {
+  const deps = readHostPkg()?.[field] ?? {};
   const out: Record<string, string> = {};
   for (const [name, spec] of Object.entries(deps)) {
     if (typeof spec === "string" && spec.startsWith("workspace:")) continue;
     out[name] = spec as string;
   }
   const bundlePkg = readPkg("packages/dsh/app/package.json");
-  for (const [name, spec] of Object.entries(bundlePkg?.dependencies ?? {})) {
+  for (const [name, spec] of Object.entries(bundlePkg?.[field] ?? {})) {
     if (typeof spec !== "string" || spec.startsWith("workspace:")) continue;
     const existing = out[name];
     if (existing !== undefined && existing !== spec) {

@@ -4,17 +4,17 @@
   "files": [
     {
       "path": "src/client/SettingsRoot.tsx",
-      "upstreamSha256": "1ac64bf90078d632f97bbfccd3aa6b9aba49435558b8b17dd77491cfacbbafb5",
-      "deltaSha256": "7c97daf83691ce70bcb7530071d597a50939aaa134d519c43474cd949ca32129"
+      "upstreamSha256": "8aab78f745986195db930e7c60df168c3f7873b8a9eee19a31dc44b36408aea2",
+      "deltaSha256": "94d5887480c2be9aaab6786cd3c90fa6baca7d48b3443c5ccb06a51ea82e4e70"
     },
     {
       "path": "src/client/SettingsRoot.module.css",
-      "upstreamSha256": "c61ed2371dd6e86c0e850658f84edc9cc45c5662e61b5340d2235ba4a2ec1d9f",
+      "upstreamSha256": "9dd49f87e1df630385e85e7aef790eaa016e8ceb29ab453f658000bb5d503ce3",
       "deltaSha256": "a090bb81208e483858c7b78fd15720feca3f960a0064ae1d8fb67d1df2b74f3f"
     },
     {
       "path": "src/client/locales.ts",
-      "upstreamSha256": "8c6e1dfaa94da0c1eca09380880b2af4802b8268e8f1bb7f8ceaf87ac41049d4",
+      "upstreamSha256": "94468cdbc5d931f405b85d5e224c41fa3eef88c910eb2660ce821464efdf2528",
       "deltaSha256": "a51615937a300d091e096210e18e9dd5e9c47d32ecef36b60d3cfd466a7b45d3"
     }
   ]

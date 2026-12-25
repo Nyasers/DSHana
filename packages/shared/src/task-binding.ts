@@ -31,13 +31,16 @@ import { TERMINAL_STATUSES } from "./watch-sse.ts";
 /**
  * dshSessionId 形态（防畸形名进宿主查询；与 tools/query 的正则同源）。
  *
+ * 两种形态：DSH 原生会话是 `session-<UUID>`，而 deepseek-chat-import 导入的会话用裸 UUID（它用
+ * randomUUID() 生成 id，直接当目录名与日志首行的 id），所以前缀可选。
+ *
  * 大小写容忍**内联在字符类里**，不用 `i` 标志。理由：这份正则同时要投影成模型面 parameters
  * 的 JSON Schema（见 packages/tools/src/shared/fields.ts），而 `pattern` 关键字没有携带标志的
  * 位置（规范里不存在 flags 字段，ECMA-262 也没有内联标志语法）——带 `i` 的正则投影出去会
  * 丢掉大小写容忍，模型面比运行期更窄。内联写法两面逐字等价：模型的提示与运行期的闸门因此
  * 对齐在同一个接受集合上。
  */
-export const SESSION_ID_RE = /^[sS][eE][sS][sS][iI][oO][nN]-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+export const SESSION_ID_RE = /^(?:[sS][eE][sS][sS][iI][oO][nN]-)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 export function isValidSessionId(sessionId: unknown): boolean {
   return typeof sessionId === "string" && SESSION_ID_RE.test(sessionId);
@@ -87,6 +90,8 @@ export interface TaskCancelMark {
 export interface TaskBinding {
   taskId: string;
   dshSessionId: string;
+  /** 排队中的 reply 记的会话坐标（还没绑定；桥与索引都不读这一格）。 */
+  queuedFor?: string | null;
   /** 内部动作词汇 create / send；记录里没有则 null。 */
   action: "create" | "send" | null;
   rpcId: string;
@@ -136,13 +141,16 @@ export function taskBindingOf(record: any): TaskBinding | null {
   if (!record || typeof record !== "object") return null;
   const dsh = dshObjectOf(record);
   if (!dsh) return null;
-  const sessionId = dsh.sessionId;
-  if (!isValidSessionId(sessionId)) return null;
+  // 两种坐标：已绑定（sessionId，桥与索引只认这一格）与排队中（queuedFor，句柄路径认它）。
+  const sessionId = isValidSessionId(dsh.sessionId) ? (dsh.sessionId as string) : "";
+  const queuedFor = isValidSessionId(dsh.queuedFor) ? (dsh.queuedFor as string) : "";
+  if (!sessionId && !queuedFor) return null;
   const taskId = typeof record.taskId === "string" ? record.taskId : "";
   if (!taskId) return null;
   return {
     taskId,
-    dshSessionId: sessionId as string,
+    dshSessionId: sessionId,
+    queuedFor: queuedFor || null,
     action: dsh.action === "send" ? "send" : dsh.action === "create" ? "create" : null,
     rpcId: typeof dsh.rpcId === "string" ? dsh.rpcId : "",
     timeoutSec: finiteOrNull(dsh.timeoutSec),

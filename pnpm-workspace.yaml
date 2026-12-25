@@ -10,11 +10,13 @@ packages:
 allowBuilds:
   "@deepseek-ai/dsh-subprocess-local": true
   "@google/genai": true
+  "@swc/core": true
   koffi: true
   node-pty: true
   protobufjs: true
 minimumReleaseAgeExclude:
   - "@deepseek-ai/*"
+  - tar@8.1.2
 
 # 安全审计白名单
 # picomatch 4.0.7 命中 GHSA-fc5q-39xc-vjpf（ReDoS via analyzeRepeatedExtglob）：
@@ -33,6 +35,14 @@ overrides:
   "@hana/plugin-protocol": "file:vendor/hana-app-sdk/hana-plugin-protocol-0.0.0.tgz"
   "@hana/plugin-components": "file:vendor/hana-app-sdk/hana-plugin-components-0.0.0.tgz"
 
+  # vendor 线：上游 alpha.1 的 lib 已改用 1.2.0-alpha.1 的导出（parseEntryYaml /
+  # stringifyEntryYaml、loader 的 EntryValidationError），但它自己声明的仍是 ~1.1.0；
+  # 装 1.1.0 时 profile-boot 会因缺命名导出而 import 失败。所以 include 只能留
+  # 1.2.0-alpha.1，而它与 loader 1.2.0-alpha.1 自带 peer cordis ~4.2.0-alpha.1，
+  # 整条 vendor 线因此被拉到 alpha.2 批。硬把 cordis 钉回 4.1.0 会直接 import 失败，
+  # 这条不能与 a1 同批，只能与 alpha.2 同批。
+  "@deepseek-ai/cordis-plugin-include": "1.2.0-alpha.1"
+
   # 不使用的产品面
   "@deepseek-ai/dsh-acp-app": "-"
   "@deepseek-ai/dsh-client-product-analytics": "-"
@@ -49,7 +59,6 @@ overrides:
   "@deepseek-ai/dsh-llm-deepseek-account": "-"
   "@deepseek-ai/dsh-llm-deepseek-api-key": "-"
   "@deepseek-ai/dsh-llm-pi-ai": "-"
-  "@deepseek-ai/dsh-mcp-manager": "-"
   "@deepseek-ai/dsh-message-feedback": "-"
   "@deepseek-ai/dsh-office-kit": "-"
   "@deepseek-ai/dsh-otel": "-"
@@ -67,10 +76,21 @@ overrides:
   "@deepseek-ai/dsh-web-app": "-"
   "@deepseek-ai/dsh-web-deepseek-api": "-"
 
+  # 运行时无引用的内核依赖：在装好树里对全部 @deepseek-ai 代码做可达性扫描，只有这 6 个既不在
+  # 任何生效行里、也没被任何代码引用——分别只出现在 type-only import（package-manifest）、
+  # 上游 chat 预设（latest-reminder）、CLI 专用（session-persistence-sqlite / tmux-context）、
+  # 依赖声明（tool-str-replace-editor）与本形态注释掉的行（tool-workspace-dependencies）里。
+  "@deepseek-ai/dsh-latest-reminder": "-"
+  "@deepseek-ai/dsh-package-manifest": "-"
+  "@deepseek-ai/dsh-session-persistence-sqlite": "-"
+  "@deepseek-ai/dsh-tmux-context": "-"
+  "@deepseek-ai/dsh-tool-str-replace-editor": "-"
+  "@deepseek-ai/dsh-tool-workspace-dependencies": "-"
+
   # 按需安装的包
   # >>> excluded-on-demand
-  "@deepseek-ai/dsh-cua-bundle": "-"
-  "@deepseek-ai/dsh-deepseek-chat-import": "-"
+  "@deepseek-ai/dsh-client-ui-connectors": "-"
+  "@deepseek-ai/dsh-client-ui-exec-host": "-"
   "@deepseek-ai/dsh-experimental-auto-review": "-"
   "@deepseek-ai/dsh-experimental-badge-skill-bundle": "-"
   "@deepseek-ai/dsh-experimental-cot-translation-bundle": "-"
@@ -84,7 +104,10 @@ overrides:
   "@deepseek-ai/dsh-experimental-terminal-bundle": "-"
   "@deepseek-ai/dsh-experimental-tool-worktree": "-"
   "@deepseek-ai/dsh-experimental-voice-input-bundle": "-"
-  "@deepseek-ai/dsh-personalized-recommendations": "-"
+  "@deepseek-ai/dsh-office-frame-forwarding-bundle": "-"
+  "@deepseek-ai/dsh-read-aloud-bundle": "-"
+  "@deepseek-ai/dsh-session-auto-resume": "-"
+  "@deepseek-ai/dsh-timeline": "-"
   # <<< excluded-on-demand
 
   # 安全修复
@@ -92,6 +115,19 @@ overrides:
   undici: 8.12.4
   ## GHSA-6prh-2h8m-c8cw
   "@modelcontextprotocol/client": 2.3.1
+  ## GHSA-jm63-cq47-j5jp / GHSA-46jr-4wx8-v453 / GHSA-rvq5-wwqv-78pq
+  # @modelcontextprotocol/server <2.3.0 两条 high、一条 moderate（传输串线、单请求校验内存耗尽、
+  # bearer 接受别的服务的 token），2.3.0 起修复。带入方是 @deepseek-ai/dsh-cua-mcp，它钉死 2.2.0。
+  # 钉 2.3.1 与上面的 client 同版本，core 也跟着并到 2.3.1。
+  "@modelcontextprotocol/server": 2.3.1
+  ## GHSA-ghv9-86vm-4v8m
+  # 防止带入方的 ^7.0.5 把 cross-spawn 重新解析回 7.0.x；7.1.x 是修复版
+  "cross-spawn@^7.0.5": 7.1.2
+  ## GHSA-xm6h-2993-3ch9 / GHSA-9hmx-4f52-v64x
+  # tar <8.0.0 有两条：symlink linkpath 深度不设限的二次内存放大（不可捕获的 OOM），
+  # 以及解压时缓冲不施加背压、零字节条目无界排队。8.0.0 起修复。
+  # 带入方是 @deepseek-ai/dsh-upstream-skills（解 skill 包用），它自己声明的是 ^7。
+  tar: 8.1.2
 
 # 打包目标设置
 # >>> pack-targets
@@ -103,4 +139,5 @@ supportedArchitectures:
   cpu:
     - x64
     - arm64
+
 # <<< pack-targets

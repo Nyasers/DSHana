@@ -20,6 +20,35 @@ Everything here runs from the repository root.
 
 The verification chain that matters, in order: `check:type` → `node --test tests/` → `derive:check` → `package:<target>` → `install:local` → `smoke:packed`. Passing in the repo tree does not mean passing in the installed tree — the 0.1.6 profile-boot was the one that only failed in the installed tree (hashed artifacts were compressed and every export name was gone). Run `smoke:packed` after upgrading DSH or reinstalling a package.
 
+## Build chain: which bundler compiles what
+
+Every bundler in this repo is rolldown. swc appears only as a decorator transpiler inside the
+integrations server half, and upstream `@deepseek-ai/*` ships prebuilt by its own toolchain, not
+ours. Config keys are rolldown's: `treeshake` / `preserveEntrySignatures` / chunk naming /
+`external` / `transform.define`.
+
+| What | Bundler | Config |
+|---|---|---|
+| App body (`bin/app.mjs`, `bin/dsh.mjs`, `bin/port-probe.mjs`) | rolldown | `packages/app/src/rolldown.config.mts` |
+| cordis service half (`packages/dsh/*/index.js`) | rolldown | `packages/app/src/cordis/service-config.mts` |
+| cordis client half (`client.js`) | rolldown | `packages/app/src/cordis/client-config.mts` |
+| Card UI (`ui/*.js`, `ui/*.css`) | rolldown + lightningcss | `packages/ui/src/rolldown.config.mts` |
+| integrations overlay, client half | rolldown | `scripts/integrations/build.mts` |
+| integrations overlay, server half | rolldown + swc | `packages/app/src/cordis/server-config.mts` |
+| Upstream `@deepseek-ai/*` | its own toolchain (shipped prebuilt) | not ours |
+
+**The integrations server half keeps swc for one cell only.** The integrations server half
+re-bundles upstream api packages whose source carries **standard (Stage 3) decorators**
+(`@Remote('list')` on class methods, read as `(value, context)`). oxc lowers legacy decorators only;
+the standard form is still unimplemented (`oxc-project/oxc#9170`), and rolldown emits it verbatim,
+which makes Node fail at parse time with `Invalid or unexpected token`. So rolldown bundles and a
+swc transform plugin lowers the decorators (`legacyDecorator: false`, `decoratorVersion: "2022-03"`).
+`@swc/core` stays in devDependencies for that plugin; there is no second bundler to configure.
+
+App-domain chunks: only entry names are fixed (`bin/[name].mjs`); shared chunks carry a hash
+(`bin/[name]-[hash].mjs`). The host caches by entry path, and chunks are referenced by import
+statement, so a hash in a chunk name costs nothing — do not add one to entry names.
+
 ## Generated files
 
 Some files are generated; edit the source, not the output.

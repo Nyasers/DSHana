@@ -29,6 +29,13 @@ export interface ResolvedTarget {
   /** 句柄路径下解析出的宿主任务 id；凭证路径为 null。 */
   taskId: string | null;
   ownership: OwnershipReason;
+  /**
+   * true = 这条 reply 还在排队（前一轮未结束，prompt 尚未提交）：句柄可用，但 DSH 侧还没有它的轮次。
+   * 读/取消这类动作必须分开处理——否则 get 会把**别人那一轮**当成它的结论。
+   */
+  queued: boolean;
+  /** 句柄那条宿主任务的状态（凭证路径为空串）：排队中还要分清“还在等”与“已经作废”。 */
+  taskStatus: string;
 }
 
 /** 宿主任务读取：宿主不可达/面缺失抛错（句柄解析无法继续，fail-closed）。 */
@@ -46,7 +53,7 @@ export async function resolveTarget(input: ToolInputBase, ctx: ToolCtx): Promise
     if (!isValidSessionId(explicit)) {
       throw new Error("malformed sessionId (expected session-<uuid>): " + explicit);
     }
-    return { sessionId: explicit, explicit: true, taskId: null, ownership: "explicit-session-id" };
+    return { sessionId: explicit, explicit: true, taskId: null, ownership: "explicit-session-id", queued: false, taskStatus: "" };
   }
   const taskIdIn = String((input && input.taskId) || "").trim();
   const approvalIdIn = String((input && input.approvalId) || "").trim();
@@ -68,7 +75,9 @@ export async function resolveTarget(input: ToolInputBase, ctx: ToolCtx): Promise
   }
   const record = await readTaskRecord(ctx, taskId);
   const binding = taskBindingOf(record);
-  const sessionId = binding ? binding.dshSessionId : "";
+  const bound = binding ? binding.dshSessionId : "";
+  const queuedFor = binding ? String(binding.queuedFor || "") : "";
+  const sessionId = bound || queuedFor;
   if (!sessionId) {
     throw new Error(
       "no DSH session found for this handle (the task may have been reclaimed, or the host record's metadata.dsh.sessionId is missing/invalid): " +
@@ -78,5 +87,12 @@ export async function resolveTarget(input: ToolInputBase, ctx: ToolCtx): Promise
   const sessionPath = input && input.context ? input.context.sessionPath : null;
   const verdict = taskOwnership({ taskRecord: record, sessionPath, explicitSessionId: false });
   if (!verdict.ok) throw new Error(ownershipRefusalText(verdict.reason));
-  return { sessionId, explicit: false, taskId, ownership: verdict.reason };
+  return {
+    sessionId,
+    explicit: false,
+    taskId,
+    ownership: verdict.reason,
+    queued: !bound,
+    taskStatus: typeof (record as any).status === "string" ? String((record as any).status) : "",
+  };
 }

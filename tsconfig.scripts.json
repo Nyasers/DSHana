@@ -9,8 +9,9 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    // 脚本跑在 node 里，没有 DOM。
-    "lib": ["ES2022"],
+    // 脚本跑在 node 里，没有 DOM。lib 抬到 ES2025：node 26 已实现这一版
+    // （RegExp.escape 这类新静态方法要有对应 lib 才不会被判成不存在）。
+    "lib": ["ES2025"],
     "types": ["node"],
     // 本仓的直接依赖住在 pnpm 的隐藏目录：不指这里的话，terser/yazl 那批包解析不到，
     // 报错会落在"包没装"而不是我们的代码上。

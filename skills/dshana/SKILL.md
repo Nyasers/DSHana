@@ -9,7 +9,7 @@ DSHana wires DeepSeek Harness (DSH) into Hana as a **managed sub-agent executor*
 
 ## When to use this skill
 
-Read it before calling `dshana` with any action (`open` / `reply` / `close` / `get` / `approve` / `presets`), or when a DSH task, its card, or its approvals need attention. The rest lives in this skill's `references/` directory — read a file when the situation calls for it:
+Read it before calling `dshana` with any action (`open` / `reply` / `close` / `get` / `approve` / `presets` / `import` / `import-status`), or when a DSH task, its card, or its approvals need attention. The rest lives in this skill's `references/` directory — read a file when the situation calls for it:
 
 | Read | When |
 |---|---|
@@ -47,8 +47,9 @@ The `parameters` are generated from one zod definition that also validates the i
 
 ### action=open: start a sub-agent with a first task
 
-- **task + cwd are required**; passing `sessionId` is not allowed (use `reply` to continue a session)
-- **cwd must be an existing absolute directory** (validated before submission: a relative path is rejected outright, and "exists / is a directory" is decided by the managed runtime's control-plane `cwd-check`). Once a session is created the cwd is the recorded value and every later spawn (commands, terminal) starts from it — do not use a throwaway scratch directory as a session root. The existence check is **best effort**: if the control-plane query itself fails it only logs and lets the call through, and the provider-level working-directory guard catches a bad cwd at spawn time
+- **task is required; cwd defaults to the calling session's workspace directory**; passing `sessionId` is not allowed (use `reply` to continue a session)
+- **cwd resolution**: an explicit `cwd` wins; omit it and the host-supplied `context.workspace.cwd` (the working directory of the session you are calling from) is used. Call from a session whose workspace has no cwd and the call is refused — pass `cwd` explicitly in that case
+- **The resolved cwd must be an existing absolute directory** (validated before submission: a relative path is rejected outright, and "exists / is a directory" is decided by the managed runtime's control-plane `cwd-check`). Once a session is created the cwd is the recorded value and every later spawn (commands, terminal) starts from it — do not use a throwaway scratch directory as a session root. The existence check is **best effort**: if the control-plane query itself fails it only logs and lets the call through, and the provider-level working-directory guard catches a bad cwd at spawn time
 - **Always asynchronous**: returns immediately with `{ content, details: { dsh: { action: "open", taskId, sessionId, rpcId, status: "running", delivery: "next-step", cwd } } }` (the receipt carries only text and dsh coordinates, with no in-stream card); the task runs in the background and its completion/failure is delivered back to the originating session according to the `delivery` tier in the receipt: the result is pasted back automatically at the next input point, so you do not need to end your turn to wait for it (an idle session starts a new round automatically); use `get` to see progress or the final conclusion
 - **Delivery tiers** (the `delivery` value in the receipt): the host does not pick a tier for the author, the App declares it explicitly at create time, and once fixed a tier cannot be changed by update. `next-step` (the current value) means the result is pasted back into this session at the next input-collection point, equivalent to `session:send` with `steer`: it neither interrupts an in-flight request nor requires the model to end its turn to wait; `next-turn` is what starts a separate round after this turn ends (`followUp`). The value in the receipt is the actual tier, so do not infer one.
 - **Handle**: the `taskId` in the return value is the handle for later `reply` / `close` / `get`; prefer it
@@ -59,11 +60,14 @@ The `parameters` are generated from one zod definition that also validates the i
 
 - **task is required**; the target is one of two: `taskId` (handle, the recommended default) or `sessionId` (credential, for cross-conversation use)
 - cwd reuses the session's existing value (a persistent but inactive session resumes automatically)
-- Multiple replies to the same session are serialized by the App side, queued in submission order, never concurrent
+- **`mode` decides how the message lands.** `queue` (the default) **appends a new turn under a new host task**. `steer` joins **the turn that is running right now**: DSH hands it to that turn's next step, no task is created, and the result still arrives under the running turn's own task. So `steer` takes `task` plus the target only — `label`, `timeout`, `provider`, `model` and `reasoningEffort` are refused rather than ignored (no task to name, no timeout of its own, no model change a running turn could apply). The receipt reports `mode` with `status: "steered"`, and the card's status line reads 插话.
+- **`steer` needs something in flight.** Two pieces of evidence count: the runtime reports the session **running**, or the target handle's host task has **not reached a terminal state** (that covers the window between "prompt accepted" and "turn started", where steering is still consumed: the turn's first step takes the queued turn input, later steps take steering). Only when neither holds does the App refuse — an idle session has nothing to join, and steering it would start a turn that **no host task tracks**, so its output would never come back. The way out there is a plain `queue` reply, and the reason is semantic rather than about speed: with nothing to join, the remaining shape is a new turn under a new task.
+- **`queue` on a busy session is queued, and the receipt says so.** When the session already has a submission in flight, the reply is registered as a host task **immediately** (`status: "queued"`; the returned `taskId` works from that moment) and its prompt is submitted only after the running turn reaches a terminal state. Nothing waits inside the tool call: a call that waits hits the host's 30 s limit, and a call cut off that way **loses the message** (measured — no task record is even created). While queued the task is **not bound** to the session (two bound tasks on one session would consume each other's turn events), so `get` answers "still queued" instead of handing you the previous turn's answer, and `close` marks it cancelled: it is never submitted, and no `session.cancel` is sent (that would stop the turn that is running). A turn that gets cancelled drops steering it has not consumed yet.
 
 ### action=close: cancel the running task
 
 - The target is one of two: `taskId` (handle, the default) or `sessionId` (credential)
+- **`close` is about the turn that is running.** A `sessionId` (or a handle whose task is already bound) targets the session's active work. To withdraw a reply that is **still queued**, close **that task's own `taskId`**: that path only marks it cancelled — it never sends `session.cancel`, so it cannot stop the turn that is running.
 - Chain: tell DSH to `session.cancel` (aborting the model stream / tools / terminal) → settle into a cancelled terminal state; it stops only this work and does not affect other sessions on the shared runtime
 - **The notification can be refused**: if the `session.cancel` RPC does not go through, the request is recorded but the notification is not accepted. That is still a cancellation in progress, not a failed one: the task enters settlement anyway (waiting for a terminal state, escalating to a host-side cancel if the confirmation window runs out). So "cancel requested" and "DSH has been told to stop" are two different facts, and the receipt says which one happened rather than promising the session will stop
 - **Asynchronous**: the receipt only says "cancellation requested" and **does not wait for the confirmation window** (the 15s window runs in the background); the evidence of either confirmation or escalation past the window is settled afterwards by a background task notification (delivered back to the originating session) and the App log. Holding the tool callback open waiting for confirmation would block the host channel, especially with several cards cancelling at once
@@ -75,10 +79,12 @@ The `parameters` are generated from one zod definition that also validates the i
 
 | | |
 |---|---|
-| Target | `taskId` (handle) or `sessionId` (credential) |
-| Data | `session/list` to fix the session's read position `projections.asOfSeq` → `session/page` to take a tail window of records at that cut |
+| Target | `taskId` (handle) or `sessionId` (credential); the id is either `session-<UUID>` or the bare UUID an imported Session uses |
+| Data | one `session/page` call, `throughSeq` omitted, which reads the observed log end; `session/list` is only asked for metadata (title, cwd) and may fail without failing `get` |
 | Rule | **the last assistant output after the last user message** is this round's conclusion (one open/reply = one round); text is truncated to ≤4000 |
-| Title | `session/list` also yields the session title |
+| Title | from `session/list` when available, otherwise derived from the records |
+
+Why not `session/list` for the read position: it returns every Session in the instance, and with thousands of Sessions that single response exceeds the managed service's 4 MiB cap (`Managed service response exceeds the 4 MiB limit`), which would take `get` down entirely.
 
 Cases that are labelled explicitly rather than silently altered: this round has no output yet (falls back to the most recent earlier conclusion) / no user message inside the window / the round was interrupted / **the round ended in an error** (when the model or a tool fails, DSH writes only `attempt` + `turn/end`, so the error reason is surfaced here) / earlier rounds remain unread.
 
@@ -98,11 +104,25 @@ Note: session logs are V3 format, and **the App does not read `session_projcache
 - **Why it exists**: `agentPreset` on `open` is a pass-through value with no whitelist, and the roster is whatever the profile's installed bundles declare — including presets a user's own bundle contributes. Nothing else exposes that set: a wrong name comes back as `agent-preset/not-found Unknown agent preset: <id>`, which names only what you passed and not the alternatives. Use this action instead of guessing.
 - Read-only, but it needs the managed runtime online (same gate as `get`). It does not create a session and does not change the deployment's default.
 
+### action=import: import a DeepSeek chat export ZIP
+
+- **`zipPath` is required**: an absolute path to the `deepseek_data-*.zip` that chat.deepseek.com exports (its `manifest.json` must say `export_format_version: 3`). `workspaceId` is optional and falls back to the first workspace.
+- **It returns as soon as the import starts.** The Host caps one tool call at 30 seconds, while a 146 MB export takes minutes to unpack into Sessions, so the App copies the archive into DSH's staging directory and posts only its path; the request finishes in the background. Read the result with `import-status`.
+- **Why the path, not the bytes**: the shell relay drops any POST that carries a body, the control plane caps a body at 256 KB, and the App's own outbound door caps one RPC message at 32 MiB. A file both processes can reach is the only channel that carries a full export.
+- **It is a one-shot migration, not a sync**: each run writes new Sessions into the chosen workspace, titles and timestamps are kept, and importing the same export twice duplicates the Sessions. `zipPath` must be readable by the App: its data directory always is, other drives are not.
+- Needs the managed runtime online (same gate as `get`).
+
+### action=import-status: read the last import's result
+
+- No fields. Reports `running` while the background import writes Sessions, then the outcome line: how many Sessions were written and skipped, or the importer's reason (`unreadable-archive`, `missing-index`, `unsupported-version`, `too-large`, `workspace-not-found`, …).
+- Reads a status file in the App's data directory, so it answers even when the managed runtime is down.
+
 ### Typical usage
 
 - Start work: `open` (new task) or `reply` (continue an existing sub-agent; `get` first to confirm)
 - Pick the preset: `presets` when you need to choose `agentPreset` but do not already know the accepted names
 - Read back: `get` (the final conclusion)
+- Bring in DeepSeek chats: `import` (starts in the background), then `import-status` for the outcome
 - Stop the bleeding: `close`; out-of-scope permission: `approve` (yield the turn right after submission — the approval notice only arrives next turn)
 
 `sessionId` is an access credential; `get` reads through the managed runtime's official query surface, does not read session files and does not initiate inference, and is unavailable while DSH is not running.

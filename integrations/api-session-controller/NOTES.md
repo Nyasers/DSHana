@@ -1,13 +1,16 @@
 # api-session-controller
 
-## 不端出 OS 关联的「打开方式」
+## 不端出 OS 关联的「打开方式」（本覆盖点已随上游移除）
 
-`workspacePathApplications` 恒返回空表。那样应用会把工作区状态与索引写进 `~`，而受管运行时把 `~`
-换成了宿主分配的 `.runtime-tmp`。
+上游 0.2.3-alpha.4 把桌面侧文件操作整体搬到 `packages/api/workspace-files` 的 `DesktopFiles`
+（`canOpen` / `hostDesktop` / `open` / `reveal` / `applications`），`session-controller` 里的
+`workspacePathApplications`、`canOpenWorkspacePath`、`workspaceDesktop` 一并删除，`nativeOpen`
+配置也改到该插件上。于是本集成不再覆盖 `src/index.ts`（与上游逐字相同，留着只是每次跟进都要
+再解一遍冲突）。
 
-空表的效果：文件控件只留「显示文件位置」（`OpenTargetButton` 的 footer 项，client 硬编码，不经过本
-接口），而目录控件走的是 catalog（另一条路），不受影响。`openWorkspacePath`（reveal 与显式打开走
-它）不动。
+原意还在：应用会把工作区状态与索引写进 `~`，而受管运行时把 `~` 换成了宿主分配的 `.runtime-tmp`。
+要恢复这层防护，得对 `api/workspace-files` 的 `DesktopFiles.applications()` 单开一份 overlay 返回空表；
+`nativeOpen: false` 不等价，它连 reveal 与显式打开一起关掉。这一步未做，等定。
 
 ## 调用方自带的模型选择
 
@@ -20,6 +23,9 @@
 语义三条：只装会话选择（`selectForNextRequest`），不碰全局默认；走既有的 `resolveCallConfig` 校验，
 路由不可服务时报 `session/model-unavailable`（与 `selectModel` 同一套错误码与文案）；`prompt` 上带
 `model` 时同一回合生效，并留给该会话后续请求（会话自己的 durable 选择，不是全局配置）。
+
+打品牌走 `brandString<ReasoningEffortId>(...)`：本文件按上游口径只以 `type` 引入 `ReasoningEffortId`，
+当值调用会被转译抹掉导入、只留裸引用（构建与单测全过，真机才 `ReferenceError`）。
 
 为什么不用合成路由或单条 provider：Web UI 里的模型选择器要照旧列全宿主目录，用户可能直接在那儿选，
 那条路仍走 `selectModel`、会落默认，是用户自己的选择。

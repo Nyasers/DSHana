@@ -2,10 +2,11 @@
 // Copyright (c) 2026 Nyasers
 //
 // tests/lib/session-serialize.test.mjs — packages/session/src/session-serialize.ts 同会话串行化单测
-// 覆盖：同 session 后到任务等前任务退出、不同 session 并行、create 槽位先占后放。
+// 覆盖：同 session 后到任务等前任务退出、不同 session 并行、create 槽位先占后放，
+// 以及 isSessionTurnBusy（锁兼作 send 的「会不会等」判据）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withSessionTurn, enterSessionTurn } from "@dshana/session/session-serialize.ts";
+import { withSessionTurn, enterSessionTurn, isSessionTurnBusy } from "@dshana/session/session-serialize.ts";
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -61,4 +62,25 @@ test("enterSessionTurn：重复占位抛错（防 create/send 重叠）", () => 
   release();
   const release2 = enterSessionTurn("dup");
   assert.equal(typeof release2, "function");
+});
+
+// 这张 Map 兼作 send 的准入判据：有活 ⇒ 现在提交只能等 ⇒ 必须在取锁前拒。
+test("isSessionTurnBusy：占位/排队期间为真，释放后为假", async () => {
+  assert.equal(isSessionTurnBusy("busy1"), false, "干净会话不该判忙");
+
+  const release = enterSessionTurn("busy1");
+  assert.equal(isSessionTurnBusy("busy1"), true, "create 槽位占着 = 忙");
+  release();
+  assert.equal(isSessionTurnBusy("busy1"), false, "释放后不忙");
+
+  // 关键点：withSessionTurn 在 **进入时**（还没轮到自己跑）就注册，所以后到的提交一问就知道要等。
+  let open = null;
+  const first = withSessionTurn("busy2", () => new Promise((r) => { open = r; }));
+  assert.equal(isSessionTurnBusy("busy2"), true, "前一条没退出时，后到的一问就是忙");
+  const second = withSessionTurn("busy2", async () => "b");
+  await sleep(5);
+  assert.equal(isSessionTurnBusy("busy2"), true, "后到的那条也注册了，但同样等前一条退出");
+  open();
+  await Promise.all([first, second]);
+  assert.equal(isSessionTurnBusy("busy2"), false, "两条都退出后队列清干净");
 });

@@ -6,9 +6,10 @@
 // 取数：不读 <DSH_HOME>/storages/session_projcache.json，也不解
 // <DSH_HOME>/sessions/**/session.jsonl.zstd（日志已到 V3，projcache 行结构与 zstd 多帧容器
 // 都是自家猜测的实现细节，读取交回官方）：
-//   · get  → session/list（一元）取该会话的 asOfSeq（= 当前日志 tip；真机实测：写一条事件后
-//            asOfSeq 与事件 seq 精确一致，且 page(asOfSeq+1) 被拒 "past cursor N"），
-//            再用 session/page 在该 cut 上取尾部一窗按消息对齐的 records。
+//   · 主体是一次 `session/page`：省略 `throughSeq` 时它取“观察到的日志末尾”，正好是 get 要的那一窗；
+//     不先拉 `session/list`——那个接口返回实例里全部会话，会话上千后响应会撞受管服务的 4 MiB 上限
+//     （`Managed service response exceeds the 4 MiB limit`），而 get 只需要一个会话。
+//   · `session/list` 只用来补元数据（标题、cwd、turns），拿不到就跳过，不影响结论。
 //   · session/follow（开场快照也带 records）是**流方法**，一元 POST 会被网关拒：
 //     gateway/signature-invalid "stream Remote methods must be opened through the stream carrier"
 //     ——载体是 WS mux（dsh-api-gateway 的 /api/remote.mux）。不为一次读去接 mux，故不依赖它。
@@ -27,8 +28,7 @@ import { ensureManagedRuntime } from "@dshana/runtime/managed-runtime.ts";
 import { rpcViaControl } from "@dshana/runtime/controller.ts";
 import { resolveTarget } from "../shared/target.ts";
 import { taskId, sessionId } from "../shared/fields.ts";
-// sessionId 形态与句柄解析同源（task-binding 的 SESSION_ID_RE），本文件不再自带一份正则。
-import { SESSION_ID_RE } from "@dshana/shared/task-binding.ts";
+import { SESSION_ID_RE, isTerminalTaskStatus } from "@dshana/shared/task-binding.ts";
 import type { ToolCtx } from "@dshana/shared/host.ts";
 import type { ToolInputBase } from "../shared/types.ts";
 import type { ToolResult } from "@dshana/session/tool-result.ts";
@@ -42,6 +42,33 @@ export const fields = { taskId, sessionId };
 /** 动作入口：句柄优先（taskId）→ 解析出 DSH 会话并校验归属；sessionId 为显式凭证路径。 */
 export async function run(input: ToolInputBase, ctx: ToolCtx): Promise<ToolResult> {
   const target = await resolveTarget(input, ctx);
+  // 排队中的 reply：DSH 里还没有它自己的轮次。直接读会话会把**前一轮**当成它的结论，
+  // 所以这里显式停下，不拿别人的轮次充它的。
+  if (target.queued) {
+    // 排队中还要分清两件事：还在等（非终态）与已经作废（close 过、或宿主抹了）。后者说“等它跑完”
+    // 就是让人白等——所以先问任务状态。
+    const terminal = isTerminalTaskStatus(target.taskStatus);
+    const text = terminal
+      ? "这条 reply 没有提交就结束了（taskId " + String(target.taskId || "") + "，宿主任务状态 " + target.taskStatus +
+        "）：它一直在排队，轮到自己之前就被取消/终了，所以从来没有自己的轮次可读。"
+      : "这条 reply 还在排队（taskId " + String(target.taskId || "") + "，sessionId " + target.sessionId +
+        "）：前一轮还没结束，它的 prompt 尚未提交，所以没有自己的轮次可读。等它提交并跑完后再来读，或用 close 把它拭回去。";
+    return {
+      ok: false,
+      error: text,
+      content: [{ type: "text", text }],
+      details: {
+        dsh: {
+          action: "get",
+          sessionId: target.sessionId,
+          taskId: target.taskId || undefined,
+          ok: false,
+          queued: true,
+          taskStatus: target.taskStatus || undefined,
+        },
+      },
+    };
+  }
   return readConclusion(target.sessionId, ctx);
 }
 
@@ -254,37 +281,22 @@ async function findSummary(ctx, sessionId): Promise<SessionSummaryItem | null> {
 
 async function readConclusion(sessionId: string, ctx: ToolCtx): Promise<ToolResult> {
   if (!sessionId) throw new Error("get must resolve a sessionId");
-  // sessionId 格式锁死（session-<UUID>，与 dsh 生成格式一致）：畸形值直接拒，
-  // 不把垃圾 id 送到 DSH（本实现不拼文件路径，格式闸仍保留）。
+  // 形态闸（与 task-binding 的 SESSION_ID_RE 同源：`session-<UUID>` 或导入会话的裸 UUID）。
   if (!SESSION_ID_RE.test(sessionId)) {
-    throw new Error(`malformed sessionId (expected session-<UUID>): ${sessionId}`);
+    throw new Error(`malformed sessionId (expected <UUID> or session-<UUID>): ${sessionId}`);
   }
 
   await ensureReady();
 
-  const notFound = (extra): ToolResult => ({
-    ok: false,
-    error: "找不到会话 " + sessionId + "（" + extra + "）",
-    content: [
-      {
-        type: "text",
-        text: "找不到会话 " + sessionId + " 的内容（" + extra + "）。",
-      },
-    ],
-    details: { dsh: { action: "get", sessionId, ok: false } },
-  });
-
   let item: SessionSummaryItem | null = null;
   let page: SessionPage | null = null;
   try {
-    item = await findSummary(ctx, sessionId);
-    if (!item) return notFound("会话列表中无此 id");
-    if (typeof item.asOfSeq !== "number") {
-      return notFound("会话投影未提供读位点（asOfSeq）");
-    }
+    // 一次 page 就够：`throughSeq` 省略时取“观察到的日志末尾”（见 vendor 的 SessionPageRequest 说明），
+    // 所以不再先拉 `session/list` —— 那个接口返回实例里全部会话，会话上千后整份响应会撞受管服务的
+    // 4 MiB 上限（`Managed service response exceeds the 4 MiB limit`），而 get 只需要一个会话。
     page = await rpcViaControl(ctx, {
       method: "session/page",
-      payload: { address: { kind: "session", sessionId }, throughSeq: item.asOfSeq, maxMessages: GET_MAX_MESSAGES },
+      payload: { address: { kind: "session", sessionId }, maxMessages: GET_MAX_MESSAGES },
       timeoutMs: 30000,
     });
   } catch (e) {
@@ -302,22 +314,29 @@ async function readConclusion(sessionId: string, ctx: ToolCtx): Promise<ToolResu
     };
   }
 
+  // 元数据（标题、cwd、turns…）尽力而为：list 拿不到（如会话过多）不影响结论本身。
+  try {
+    item = await findSummary(ctx, sessionId);
+  } catch {
+    item = null;
+  }
+
   const records = page && Array.isArray(page.records) ? page.records : [];
   const meta: Record<string, unknown> = { sessionId };
-  if (item.cwd) meta.cwd = item.cwd;
-  if (typeof item.updatedAt === "number") meta.updatedAt = item.updatedAt;
-  if (typeof item.lastPromptAt === "number") meta.lastPromptAt = item.lastPromptAt;
-  const title = item.title || titleFromRecords(records);
+  if (item?.cwd) meta.cwd = item.cwd;
+  if (typeof item?.updatedAt === "number") meta.updatedAt = item.updatedAt;
+  if (typeof item?.lastPromptAt === "number") meta.lastPromptAt = item.lastPromptAt;
+  const title = item?.title || titleFromRecords(records);
   if (title) meta.title = title;
-  if (typeof item.turns === "number") meta.turns = item.turns;
-  if (typeof item.steps === "number") meta.steps = item.steps;
-  if (typeof item.llmMs === "number") meta.llmMs = item.llmMs;
-  if (item.usage) meta.usage = item.usage;
+  if (typeof item?.turns === "number") meta.turns = item.turns;
+  if (typeof item?.steps === "number") meta.steps = item.steps;
+  if (typeof item?.llmMs === "number") meta.llmMs = item.llmMs;
+  if (item?.usage) meta.usage = item.usage;
 
   const { text, turn, interrupted, scope, error } = lastRoundOutput(records);
   const summary = truncateSummary(text || "（会话无最终文本汇报）");
   meta.scope = scope;
-  meta.asOfSeq = item.asOfSeq;
+  meta.asOfSeq = item?.asOfSeq ?? (page as any)?.cursor;
   meta.recordCount = records.length;
   if (page?.hasMore === true) meta.hasMore = true;
   if (error) meta.error = error;

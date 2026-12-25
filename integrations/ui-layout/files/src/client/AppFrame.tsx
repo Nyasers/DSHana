@@ -18,16 +18,20 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ReactNode } from 'react'
 import type {
   HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore,
-} from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-slots/client'
 import { CENTER_MIN, clampWidth, computeColumns, RIGHTBAR_DEFAULT_RATIO, RIGHTBAR_MAX_RATIO, RIGHTBAR_MIN, SIDEBAR_AUTO_COLLAPSE, SIDEBAR_COLLAPSED, SIDEBAR_DEFAULT, SIDEBAR_DRAWER_BREAKPOINT } from './columns.ts'
 import { DocumentTitle } from './DocumentTitle.tsx'
 import type { MainPanelId } from './service.ts'
 import type { createLayoutStore } from './stores.ts'
 import css from './AppFrame.module.css'
 
-/** Browser posture supplied by the root registration. */
+/** Browser posture and sidebar occupancy supplied by the root registration. */
 export interface AppFrameInjected {
-  hooks: { foldedLandscape: HostObservable<boolean> }
+  hooks: {
+    foldedLandscape: HostObservable<boolean>
+    /** Whether a plugin occupies the `sidebar` slot; an unoccupied frame reserves no sidebar column. */
+    sidebarOccupied: HostObservable<boolean>
+  }
 }
 
 /** Full composed props: runtime, child slots, store, locale, and injected posture. */
@@ -38,9 +42,18 @@ export type AppFrameProps =
   & PropsLocale<'common'>
   & InjectFace<AppFrameInjected>
 
+/**
+ * Inert attribute props. React 18 forwards `inert` only as a string, and React 19 treats an empty
+ * string as false; a non-empty string sets the attribute under both. Typed `object` because React 18's
+ * DOM types omit `inert` and React 19's declare it boolean.
+ */
+function inertProps(inert: boolean): object {
+  return inert ? { inert: 'inert' } : {}
+}
+
 /** Center column grid item (session-body building block). */
 function CenterColumn(props: { children?: ReactNode; inert: boolean }) {
-  return <div className={css.centerCol} {...{ inert: props.inert ? '' : undefined }}>{props.children}</div>
+  return <div className={css.centerCol} {...inertProps(props.inert)}>{props.children}</div>
 }
 
 /** Subscribe to the main key without subscribing the column frame to each panel id. */
@@ -57,17 +70,20 @@ function MainPanel({ usePanelInfo, renderSlot }: Pick<PropsRuntime<'root'>, 'use
  * moves, so it can hang over the centre when there is no track.
  */
 function RightbarColumn(props: { children?: ReactNode; inert: boolean }) {
-  return <div className={css.rightbarCol} data-rightbar-col {...{ inert: props.inert ? '' : undefined }}>{props.children}</div>
+  return <div className={css.rightbarCol} data-rightbar-col {...inertProps(props.inert)}>{props.children}</div>
 }
 
 /**
  * One drag handle: pointer capture, rAF-throttled dx reports against the drag-start origin.
+ * A press that never leaves its origin reports nothing, so it cannot replace a
+ * width preference with the rendered drag base.
  * `side` keys the hover-reveal CSS to the owning column.
  */
 function DragHandle(props: { side: 'sidebar' | 'rightbar'; left: number; onStart: () => void; onDrag: (dx: number) => void; onEnd: () => void }) {
   const [dragging, setDragging] = useState(false)
   const origin = useRef(0)
   const latest = useRef(0)
+  const moved = useRef(false)
   const frame = useRef<number | null>(null)
   const capture = useRef<{ element: HTMLDivElement; id: number } | null>(null)
   const callbacks = useRef({ onStart: props.onStart, onDrag: props.onDrag, onEnd: props.onEnd })
@@ -91,12 +107,15 @@ function DragHandle(props: { side: 'sidebar' | 'rightbar'; left: number; onStart
     capture.current = { element: e.currentTarget, id: e.pointerId }
     origin.current = e.clientX
     latest.current = e.clientX
+    moved.current = false
     callbacks.current.onStart()
     setDragging(true)
   }, [])
   const onPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (capture.current?.id !== e.pointerId) return
     latest.current = e.clientX
+    if (e.clientX !== origin.current) moved.current = true
+    if (!moved.current) return
     frame.current ??= requestAnimationFrame(() => {
       frame.current = null
       callbacks.current.onDrag(latest.current - origin.current)
@@ -104,7 +123,7 @@ function DragHandle(props: { side: 'sidebar' | 'rightbar'; left: number; onStart
   }, [])
   const onPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (capture.current?.id !== e.pointerId) return
-    callbacks.current.onDrag(e.clientX - origin.current)
+    if (moved.current || e.clientX !== origin.current) callbacks.current.onDrag(e.clientX - origin.current)
     endDrag()
   }, [endDrag])
   const onPointerCancel = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -132,6 +151,7 @@ export function AppFrame({
   useSessions,
   usePanelInfo,
   useFoldedLandscape,
+  useSidebarOccupied,
   actions,
   renderSlot,
   t,
@@ -140,6 +160,7 @@ export function AppFrame({
   const frameRef = useRef<HTMLDivElement | null>(null)
   const viewport = layoutInfo.viewportWidth
   const foldedLandscape = useFoldedLandscape(matches => matches)
+  const sidebarOccupied = useSidebarOccupied(occupied => occupied)
 
   // 本页属于哪一个「面」，由壳页（packages/ui/src/app-shell.ts）在注入 DSH 前发布的宿主桥给出；
   // 桥未发布时认不出面，按上游本来的整幅 UI 退。
@@ -149,7 +170,8 @@ export function AppFrame({
     settings: 'settings',
     standalone: 'standalone',
     workspace: 'workspace',
-    // 会话流：只有中列（见下方渲染分支）。输入卡保留，可直接在该 DSH 会话里打字。
+    // 会话流：中列 + 右列，没有侧栏轨（见下方渲染分支）。输入卡保留，可直接在该 DSH
+    // 会话里打字。
     stream: 'stream',
   }
   const surface = ROLE_SURFACES[role ?? ''] ?? 'standalone'
@@ -210,15 +232,16 @@ export function AppFrame({
 
   // 「本面有没有侧栏轨」（columns.ts 第四参）与「侧栏是不是收起」（sidebar === 0 → 56px 图标轨）
   // 是两件事，别混用：workspace / settings 本来就没有自己的侧栏轨；navigation（FP）整页就是侧栏；
-  // stream 只画中列；只有 standalone（default 面）有轨且可收起。收起状态按上游语义算——
+  // stream 没有侧栏轨、但保留右列（取出到黑板 / 拆窗的会话卡要能开右栏）；只有 standalone
+  // （default 面）有轨且可收起。收起状态按上游语义算——
   // 窄幅看 narrowExpanded（toggle 只翻它），宽幅看 sidebar === 0（toggle 在 0 与默认宽之间切）。
   // 上游的 drawer（窄幅抽屉）与 centeredSidebar（折叠屏居中）也只对有轨的 standalone 面成立。
   const sidebarPresent = surface === 'standalone'
   const narrow = sidebarPresent && viewport < SIDEBAR_AUTO_COLLAPSE
   const windowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
-  const drawer = sidebarPresent && viewport < SIDEBAR_DRAWER_BREAKPOINT && !windowsTitlebar
+  const drawer = sidebarPresent && sidebarOccupied && viewport < SIDEBAR_DRAWER_BREAKPOINT && !windowsTitlebar
   const centeredSidebar = sidebarPresent && foldedLandscape && viewport >= SIDEBAR_DRAWER_BREAKPOINT
-  const sidebarCollapsed = sidebarPresent && (narrow ? !layoutInfo.narrowExpanded : layoutInfo.sidebar === 0)
+  const sidebarCollapsed = sidebarPresent && (!sidebarOccupied || (narrow ? !layoutInfo.narrowExpanded : layoutInfo.sidebar === 0))
   const drawerOpen = drawer && !sidebarCollapsed
   // Entering drawer mode from a collapsed rail hides the backing immediately.
   const [sidebarTransition, setSidebarTransition] = useState({ drawer, collapsed: sidebarCollapsed, instant: true })
@@ -233,7 +256,7 @@ export function AppFrame({
   // Desktop reopen controls occupy the frame's shell.leading seat (macOS) or
   // the Windows caption row; neither platform keeps an icon rail.
   const darwin = document.documentElement.dataset.platform === 'darwin'
-  const collapsedWidth = drawer || darwin || windowsTitlebar ? 0 : SIDEBAR_COLLAPSED
+  const collapsedWidth = !sidebarOccupied || drawer || darwin || windowsTitlebar ? 0 : SIDEBAR_COLLAPSED
   // Opening on a narrow frame collapses the left sidebar. Eligibility must
   // include that space before the occupant's first shown report arrives.
   // 第四参是「收起时的轨道宽」：本面无侧栏轨（非 standalone）时取 0，该面的侧栏轨道整条
@@ -321,15 +344,20 @@ export function AppFrame({
   const sidebarWidth = drawer
     ? Math.min(layoutInfo.sidebar || SIDEBAR_DEFAULT, Math.max(0, viewport - 48))
     : sidebarPresent ? cols.sidebar : viewport
+  const sidebarAnimating = animateTracks && !dragging
   const sidebar = useMemo(() => renderSlot('sidebar', {
     collapsed: sidebarCollapsed,
     width: sidebarWidth,
     drawer,
-  }), [renderSlot, sidebarCollapsed, sidebarWidth, drawer])
+    animating: sidebarAnimating,
+  }), [renderSlot, sidebarCollapsed, sidebarWidth, drawer, sidebarAnimating])
   const main = useMemo(() => (
     <MainPanel usePanelInfo={usePanelInfo} renderSlot={renderSlot} />
   ), [usePanelInfo, renderSlot])
   const overlays = useMemo(() => renderSlot('shell.overlay', {}), [renderSlot])
+  // 右列在哪些面挂：workspace / standalone 是整幅 DSH UI，stream 是取出的会话卡（去掉侧栏、
+  // 保留右列）。navigation（FP）与 settings 没有中列，右列也就没有对象。
+  const rightbarMounted = surface === 'workspace' || surface === 'standalone' || surface === 'stream'
   // The leading seat serves drawers and fully hidden macOS sidebars.
   // Windows native captions keep their controls in the caption row instead.
   // AppFrame.module.css reserves clearance for the seat's rendered controls.
@@ -343,9 +371,12 @@ export function AppFrame({
       style={{
         ...(windowsTitlebar
           ? { '--dsh-windows-sidebar-width': `${cols.sidebar}px` } : {}),
-        gridTemplateColumns: surface === 'navigation' || surface === 'stream'
+        // stream 只有两条轨（中列 + 右列）：没有侧栏轨，中列直接落到第 1 列。
+        gridTemplateColumns: surface === 'navigation'
           ? 'minmax(0, 1fr)'
-          : `${cols.sidebar}px minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`,
+          : surface === 'stream'
+            ? `minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`
+            : `${cols.sidebar}px minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`,
       }}
       data-sidebar-collapsed={sidebarCollapsed || undefined}
       data-sidebar-drawer={drawer || undefined}
@@ -369,7 +400,7 @@ export function AppFrame({
       {(surface === 'navigation' || surface === 'standalone') && (
         <div className={css.sidebarCol}
           style={drawer ? { width: sidebarWidth } : undefined}
-          {...{ inert: drawer && sidebarCollapsed ? '' : undefined }}>
+          {...inertProps(drawer && sidebarCollapsed)}>
           {sidebar}
         </div>
       )}
@@ -381,8 +412,15 @@ export function AppFrame({
           </RightbarColumn>
         </>
       )}
-      {/* 会话流：中列独占整幅，没有侧栏、没有右列、没有拖拽把手。 */}
-      {surface === 'stream' && <CenterColumn inert={false}>{main}</CenterColumn>}
+      {/* 会话流：中列 + 右列，没有侧栏轨（会话列表归 DSH 自己的侧栏，这一面不带）。 */}
+      {surface === 'stream' && (
+        <>
+          <CenterColumn inert={false}>{main}</CenterColumn>
+          <RightbarColumn inert={false}>
+            {renderSlot('rightbar', { width: normal.rightbar, viewportWidth: viewport, canShow: normal.rightbar > 0 })}
+          </RightbarColumn>
+        </>
+      )}
       {surface === 'workspace' && (
         <div className={css.settingsShell}>
           {sidebar}
@@ -394,28 +432,26 @@ export function AppFrame({
         </div>
       )}
       {/* 底部槽位：上游的 shell.bottom 照挂（默认空、不占高），只把「面」交给网格排。 */}
-      <div className={css.bottomRow} data-shell-bottom {...{ inert: drawerOpen ? '' : undefined }}>
+      <div className={css.bottomRow} data-shell-bottom {...inertProps(drawerOpen)}>
         {renderSlot('shell.bottom', {})}
       </div>
-      {/* 局部面只有 FP（navigation）：它寄居在主卡的窗口里，列与 chrome 都不是自己的，
-          app 级 overlay 不归它挂。其余面（workspace 主卡 / stream 会话卡 / standalone 拆窗）
-          各自就是一幅 app 视图，自己拥有这一层。门必须按“排掉局部面”写而不是枚举整幅面：
-          同一套插件集在每个面上各挂一遍，注册到 `shell.overlay` 的条目否则会在每个文档里
-          各渲染一份（用户插件尤其明显）。FP 里发起的那些面由整幅面经 surface-bridge 的
-          overlay 意图通道（publishIntent / registerIntentLanding）落地。 */}
-      {surface !== 'navigation' && (
-        <div className={css.overlayLayer} data-shell-overlay>
-          {overlays}
-        </div>
-      )}
+      {/* 局部面（FP / navigation）也挂这一层：右键菜单、workspace 的重命名与归档对话框、各类
+          toast 都注册在 `shell.overlay` 上，不挂这一层它们在 FP 里就没有挂载点（右键完全无反应；
+          菜单本体是 portal 到 body 的 fixed 层，跟越界裁剪无关）。
+          代价是这套条目在每个文档各渲染一份：它们各自读本文档的 store，主卡上的操作点亮不了
+          FP 的实例；跨面的只有 intent 通道（boot-state / selection / panel-view），不走这一层。
+          同一份全局提示同时在两面出现的情形留在实机验证。 */}
+      <div className={css.overlayLayer} data-shell-overlay>
+        {overlays}
+      </div>
       {leadingMounted && (
-        <div className={css.leadingSeat} data-shell-leading {...{ inert: drawerOpen ? '' : undefined }}>
+        <div className={css.leadingSeat} data-shell-leading {...inertProps(drawerOpen)}>
           {leading}
         </div>
       )}
       {/* The collapsed rail is fixed-width: no resize handle while closed. */}
       {sidebarPresent && !drawer && !centeredSidebar && !sidebarCollapsed && <DragHandle side="sidebar" left={cols.sidebar} onStart={onSidebarStart} onDrag={onSidebarDrag} onEnd={onDragEnd} />}
-      {(surface === 'workspace' || surface === 'standalone') && layoutInfo.rightbarShown && !layoutInfo.rightbarFullscreen && normal.rightbar > 0 && (
+      {rightbarMounted && layoutInfo.rightbarShown && !layoutInfo.rightbarFullscreen && normal.rightbar > 0 && (
         <DragHandle side="rightbar" left={viewport - normal.rightbar} onStart={onRightbarStart} onDrag={onRightbarDrag} onEnd={onDragEnd} />
       )}
     </div>

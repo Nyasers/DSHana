@@ -3,8 +3,8 @@
 //
 // scripts/build/common.mts — 构建共享工具（App 域与 cordis 子插件构建复用）
 // 布局原则：跨域共享构件放 scripts/<域>/，领域特有随各自源码（packages/ 下各包）。
-// 提供：collectSource（收集会被 rspack 内联的源码 file:// URL）、walk 工厂（静态化
-// import.meta.url 回写）、extraTerser（rspack 产物二次压缩）、assertNoStaticFileUrl
+// 提供：collectSource（收集源码 file:// URL，供产物侧回写用）、walk 工厂（静态化
+// import.meta.url 回写）、extraMinify（交付面二次压缩）、assertNoStaticFileUrl
 // （产物不得残留构建机路径字面量）。
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -12,10 +12,10 @@ import { pathToFileURL } from "node:url";
 import { minifyJs, minifyHtml, minifyCss, minifyJson } from "./minify-assets.mts";
 import { errText } from "../shared/err-text.mts";
 
-// 收集目录下全部 .js 的 file:// URL（rspack 会把 import.meta.url 静态化为构建机源码
+// 收集目录下全部 .js 的 file:// URL（某些打包器会把 import.meta.url 静态化为构建机源码
 // 绝对路径；构建后产物出现这些字面量一律替换回 import.meta.url——分发路径失效根因）。
-// 产物侧（rewriter/terser/assert）同时覆盖 .js 与 .mjs：受管 runtime 入口 dist/bin/dsh.mjs
-// 也是 rspack ESM 产物，同样存在 import.meta.url 静态化问题。
+// 现有两个域都走 rolldown，它保留 import.meta.url 原生语义，因此回写通常是空转；
+// 这层留着当兔成：产物侧（rewriter/extraMinify/assert）同时覆盖 .js 与 .mjs。
 export function collectSource(urlRoot) {
   const map = new Map();
   const walk = (dir) => {
@@ -55,7 +55,7 @@ export function makeUrlRewriter(staticUrlToMeta) {
   };
 }
 
-// 产物二次 terser：rspack（swc）已压一轮，这里压字符串资产（HTML/CSS/JS 内联）与交付面 JSON；
+// 产物二次压缩：打包器（oxc）已压一轮，这里压字符串资产（HTML/CSS/JS 内联）与交付面 JSON；
 // 须在 URL 回写（makeUrlRewriter）之后——先压会改写引号导致回写锚点失配。跳过
 // node_modules（npm 自带产物）与 dsh-plugin（归 pack 静态压缩步）。
 export async function extraMinify(root) {
@@ -76,12 +76,12 @@ export async function extraMinify(root) {
     let out;
     try {
       // .html 是静态壳页（React 不参与，它们是原样拷进交付目录的）：去注释、收空白并压行内块；
-      // .css 是原样拷来的静态样式（如 face-stage.css），rspack 不产出它、pack 也不管它；
+      // .css 是原样拷来的静态样式（如 face-stage.css），打包器不产出它、pack 也不管它；
       // .json 是交付面契约（manifest），只重排版、不动内容。
-      out = file.endsWith(".html") ? await minifyHtml(code)
-        : file.endsWith(".css") ? minifyCss(code)
+      out = file.endsWith(".html") ? await minifyHtml(code, file)
+        : file.endsWith(".css") ? minifyCss(code, file)
         : file.endsWith(".json") ? minifyJson(code)
-        : await minifyJs(code);
+        : minifyJs(code, file);
     } catch (err) {
       throw new Error("extra minify 失败（" + file + "）：" + errText(err));
     }

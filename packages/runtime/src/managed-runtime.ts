@@ -7,7 +7,8 @@
 //   managedStart/ensureManagedRuntime：父进程随机选取「中继端口（注册给宿主的 service.port）
 //     + DSH 内部端口」→ ctx.runtime.start({ runtime:"node", entry:"bin/dsh.mjs",
 //     profile:"local-machine", network:"external", cwd:ctx.dataDir, service:{ port:中继端口,
-//     readyMarker:带随机 opaque }, ... }) → 状态轮询等到 ready / failed / exited。
+//     readyMarker:带随机 opaque }, scope:"app" }（入参构造见 buildRuntimeStartInput）→ 状态轮询
+//     等到 ready / failed / exited。
 //     绝不把 runtimeId 当就绪：starting 只是宿主已拉起进程，DSH 真就绪 = 子
 //     进程真实监听后打印的 readyMarker → host 侧 service.state=ready。
 //     端口不暴露给用户：区间随机 + 占用自动换端口重试；就绪缓存每次经
@@ -567,6 +568,37 @@ function probeBridgePort(installRoot) {
   }
 }
 
+/**
+ * `ctx.runtime.start` 的入参（纯函数）。
+ *
+ * `local-machine` 不是沙箱：受管程序自持工作区与命令策略，可读写当前用户可及的一切文件（含其他
+ * 应用数据与磁盘凭据），只保留 stop / 撤销 / 进程树回收的托管语义；护栏是 DSH 自身权限模式、
+ * 审批策略与已接上的 Hana 审批面。宿主对 readRoots / writeRoots / callToken / taskId 是「键在即拒」，
+ * 所以这四个字段一律不出现（文件边界归零，换来 DSH 能写进用户项目工作区）。
+ *
+ * `scope: "app"` 不是 runtime.start 的字段，是 AppHost 的开关：它会给任何名为 start / stream /
+ * utility 的域方法首参补上当前 callToken（工具执行栈里恒在），补进来的 callToken 与 local-machine
+ * 互斥；`scope: "app"` 是那条补丁唯一认的退出条件，故类型上写死必填——删掉即编译报错。
+ */
+export function buildRuntimeStartInput(opts: {
+  dataDir: string;
+  configPath: string;
+  bridgePort: number;
+  readyMarker: string;
+}): RuntimeStartInput & { scope: "app" } {
+  const { dataDir, configPath, bridgePort, readyMarker } = opts;
+  return {
+    runtime: "node",
+    entry: RUNTIME_ENTRY,
+    profile: "local-machine",
+    network: "external",
+    cwd: dataDir,
+    args: [configPath],
+    service: { port: bridgePort, readyMarker },
+    scope: "app",
+  };
+}
+
 async function doStartManaged(opts, attempt = 1) {
   const app = getAppRuntime();
   if (!app || !app.ctx || typeof app.ctx.runtime?.start !== "function") {
@@ -602,20 +634,7 @@ async function doStartManaged(opts, attempt = 1) {
   });
   const configPath = writeRuntimeConfigFile(dataDir, config);
   logApp("info", "[managed-runtime] 启动 DSH 受管 runtime（attempt " + attempt + "/" + MAX_START_ATTEMPTS + " source=" + source.sourceId + " dshHome=" + source.home + " dshPort=" + dshPort + " bridgePort=" + bridgePort + "）");
-  // 权限档 = local-machine：
-  // 明确不是沙箱——受管程序自持工作区与命令策略，可读写当前用户可及的一切文件（含其他应用
-  // 数据与磁盘凭据），仅保留 stop / 撤销 / 进程树回收的托管语义。宿主契约**禁止**传
-  // readRoots / writeRoots / callToken / taskId，故本调用一律不带（文件边界归零，换来 DSH 能
-  // 写进用户项目工作区）。护栏 = DSH 自身权限模式与审批策略 + 已接上的 Hana 审批面。
-  const input: RuntimeStartInput = {
-    runtime: "node",
-    entry: RUNTIME_ENTRY,
-    profile: "local-machine",
-    network: "external",
-    cwd: dataDir,
-    args: [configPath],
-    service: { port: bridgePort, readyMarker },
-  };
+  const input = buildRuntimeStartInput({ dataDir, configPath, bridgePort, readyMarker });
   let info: RuntimeRecord;
   try {
     info = await ctx.runtime.start(input);

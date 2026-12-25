@@ -3,7 +3,7 @@
 //
 // packages/host/src/main.ts — dshana 受管 Node runtime 入口主体
 //
-// 打包产物：dist/bin/dsh.mjs（rspack ESM bundle，与 app 主体同一次构建、共享 chunk）。
+// 打包产物：dist/bin/dsh.mjs（rolldown ESM bundle，与 app 主体同一次构建、共享 chunk）。
 // 宿主以 ctx.runtime.start({ runtime: "node", entry: "bin/dsh.mjs", ... }) 拉起，本进程自持生命周期，
 // 不回宿主进程。
 //
@@ -38,8 +38,8 @@ import { checkCwd } from "./cwd-check.ts";
 import { info, warn, err } from "./log.ts";
 import { runtimeErrorState } from "@dshana/shared/runtime-error.ts";
 // @hana/app-sdk 为 devDependencies（file:vendor/hana-app-sdk/hana-app-sdk.tgz，版本随宿主
-// 0.946.2 App 契约）；connectAppRuntime 运行时实现经 rspack 构建时静态内联进本 bundle（只
-// 依赖 node:crypto，无运行时包解析——见 rspack.config.mts 打包纪律注释）。升级 = 换 vendor
+// 0.946.2 App 契约）；connectAppRuntime 运行时实现经构建时静态内联进本 bundle（只
+// 依赖 node:crypto，无运行时包解析——见 packages/app/src/rolldown.config.mts 的打包纪律注释）。升级 = 换 vendor
 // 里的 sdk tgz + pnpm install + 重建。
 import { connectAppRuntime } from "@hana/app-sdk";
 import { startTaskBridge } from "./task-bridge.ts"; // DSH 事件 → Hana task 回投
@@ -479,11 +479,23 @@ export async function main(argv: string[]): Promise<number> {
   const upstreamOrigin = "http://127.0.0.1:" + dshPort;
   let dshCookie = "";
   try {
+    // 0.2.3 起 BrowserAuth 的 `authenticatedUrl` 归认证提供者（host-authentication-token），
+    // connection 服务只剩准入注册表；入口 URL 改由 `webserver/entry-url` 事件收集。
+    // ≤0.2.2 仍把它挂在 connection 上，保留作回退。
     const connection = typeof boot.ctx.get === "function" ? boot.ctx.get("connection") : null;
-    if (!connection || typeof connection.authenticatedUrl !== "function") {
-      throw new Error("dshana profile 未提供官方 connection（BrowserAuth 凭据面）——检查 bundle 层序：需含 @dshana/dsh-app");
+    let launch: string | undefined;
+    if (connection !== null && typeof connection.authenticatedUrl === "function") {
+      launch = connection.authenticatedUrl(upstreamOrigin);
+    } else {
+      const webServer = typeof boot.ctx.get === "function" ? boot.ctx.get("webServer") : null;
+      if (webServer === null || webServer === undefined) throw new Error("DSH 未提供 webServer 服务，无法收集入口 URL");
+      const entries: Array<{ label?: string; url: string; open?: boolean }> = [];
+      boot.ctx.emit(webServer, "webserver/entry-url", `${upstreamOrigin}/`, entries);
+      launch = entries.map((entry) => entry.url).find((url) => typeof url === "string" && url.length > 0);
     }
-    const launch = connection.authenticatedUrl(upstreamOrigin);
+    if (launch === undefined) {
+      throw new Error("DSH 未给出带凭据的入口 URL（webserver/entry-url 收集为空）——检查 host-authentication-token 行是否存在");
+    }
     const exchange = await fetch(launch, { redirect: "manual" });
     const setCookie = typeof exchange.headers.getSetCookie === "function"
       ? exchange.headers.getSetCookie()[0]

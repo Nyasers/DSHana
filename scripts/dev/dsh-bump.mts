@@ -24,6 +24,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
+import { argValue, hasFlag } from "../shared/cli-args.mts";
 import { ROOT } from "../shared/root.mts";
 import { isDirectRun } from "../shared/run.mts";
 import { readPkg, writePkg } from "../shared/version.mts";
@@ -44,14 +45,6 @@ interface Hit {
   field: Field;
   name: string;
   spec: string;
-}
-
-/** 取 `--name value` 形式的参数。 */
-function argValue(argv: string[], name: string): string | null {
-  const at = argv.indexOf(name);
-  if (at < 0) return null;
-  const v = argv[at + 1];
-  return v && !v.startsWith("--") ? v : null;
 }
 
 /** 当前内核 pin（以宿主声明为准，它是全链的唯一编程入口）。 */
@@ -210,9 +203,8 @@ function applyRanges(plans: RangePlan[]): void {
 }
 
 function main(): void {
-  const argv = process.argv.slice(2);
-  const to = argValue(argv, "--to");
-  const check = argv.includes("--check");
+  const to = argValue("--to");
+  const check = hasFlag("--check");
   if (!to) {
     console.error("[dsh-bump] 缺 --to <版本>（例：--to 0.2.2-rc.2）");
     process.exit(1);
