@@ -1,6 +1,6 @@
 {
   "name": "@dshana/dsh-session",
-  "version": "1.4.1+dsh-0.4.0-alpha.1",
+  "version": "1.4.2-rc.1+dsh-0.4.0-alpha.1",
   "description": "Session operations for DSHana: task create and settle, session reuse, prompt, cancel and approval.",
   "private": true,
   "type": "module",
