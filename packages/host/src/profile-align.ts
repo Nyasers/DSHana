@@ -161,6 +161,7 @@ function summarizeFailure(result) {
  * @param options.command pnpm 可执行文件（可选，默认交给上游取 pnpm）
  * @param options.idleTimeoutMs 输出静默上限（默认 60000）
  * @param options.timeoutMs 单包总时限（默认 90000）
+ * @param options.totalTimeoutMs 整轮对齐总时限（默认 120000；耗尽后跳过剩余候选，保住 boot 预算）
  * @param options.runner 测试注入的安装执行器（默认加载 @deepseek-ai/dsh-plugin-manager/operations）
  * @param options.log { info?, warn? } 日志回调
  * @returns {{ status: "noop" | "done" | "partial" | "failed" | "skipped", aligned: object[], failed: object[] }}
@@ -204,10 +205,19 @@ export async function alignProfileDependencies(options) {
   };
   const idleTimeoutMs = options.idleTimeoutMs ?? 60000;
   const timeoutMs = options.timeoutMs ?? 90000;
+  const totalTimeoutMs = typeof options.totalTimeoutMs === "number" && options.totalTimeoutMs > 0 ? options.totalTimeoutMs : 120000;
+  const deadline = Date.now() + totalTimeoutMs;
   const aligned = [];
   const failed = [];
   for (const item of plan) {
-    const timeout = createTimeoutSignal(timeoutMs);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      const reason = `总时限 ${totalTimeoutMs}ms 已到，跳过`;
+      failed.push({ ...item, reason });
+      warn(`对齐跳过 ${item.name}（保持 ${item.from}）：${reason}`);
+      continue;
+    }
+    const timeout = createTimeoutSignal(Math.min(timeoutMs, remaining));
     try {
       const result = await runner(
         context,

@@ -196,6 +196,41 @@ test("执行器：单包失败只告警并继续下一个", async () => {
   }
 });
 
+test("执行器：总时限耗尽后跳过剩余候选并告警", async () => {
+  const manifest = manifestOf({
+    bundles: [TIMELINE, TERMINAL],
+    dependencies: { [TIMELINE]: "0.3.0-rc.4", [TERMINAL]: "0.3.0-rc.4" },
+  });
+  const dir = withTempProfile(manifest);
+  try {
+    const calls = [];
+    const warns = [];
+    const result = await alignProfileDependencies({
+      profileDir: dir,
+      installAnchor: join(dir, "install", "package.json"),
+      runtimeVersion: RUNTIME,
+      officialOnDemand: [TIMELINE, TERMINAL],
+      totalTimeoutMs: 20,
+      timeoutMs: 1000,
+      runner: async (_context, args) => {
+        calls.push(args[1]);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        return { exitCode: 0 };
+      },
+      log: { warn: (m) => warns.push(m) },
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(result.status, "partial");
+    assert.equal(result.aligned.length, 1);
+    assert.equal(result.failed.length, 1);
+    assert.equal(result.failed[0].name, TERMINAL);
+    assert.match(result.failed[0].reason, /总时限/);
+    assert.equal(warns.length, 1);
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test("执行器：runner 抛错被吞掉，返回 failed", async () => {
   const manifest = manifestOf({ bundles: [TIMELINE], dependencies: { [TIMELINE]: "0.3.0-rc.4" } });
   const dir = withTempProfile(manifest);
