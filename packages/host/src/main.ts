@@ -17,7 +17,8 @@
 //   4. 依赖就位（随包物化在 <installRoot>/node_modules，无运行时安装）；
 //   5. 产物在位（@dshana 子插件与组合层包在 <installRoot>/node_modules/@dshana）与自有 profile
 //      就位（<DSH_HOME>/profiles/dshana，壳自己建并维护；层列表口径见 profile-bundles.ts）；boot 前把
-//      已启用的官方按需 bundle 依赖对齐到当前 runtime 版本（见 profile-align.ts，失败只告警）；
+//      已启用的官方按需 bundle 依赖对齐到当前 runtime 版本，并补 profile 插件的 peer 原生解析链接
+//      （见 profile-align.ts / profile-peers.ts，失败只告警）；
 //   6. 子进程内 boot DSH（locateDsh → appBoot.loadLayeredEnv → loadProfileDirectory →
 //      profileBoot.runProfile；resolvedProfile = 自有 profile，patchFiles 传空数组——组合全在我们
 //      那一层里，启动期不叠 overlay），webserver 监听配置中的 dshPort；
@@ -31,6 +32,7 @@ import { join, resolve } from "node:path";
 
 import { PROFILE_BUNDLES, migrateProfileBundles } from "./profile-bundles.ts";
 import { alignProfileDependencies, loadOfficialBundleLists } from "./profile-align.ts";
+import { ensureProfilePeerLinks } from "./profile-peers.ts";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import http from "node:http";
@@ -288,6 +290,21 @@ async function alignOwnProfileDependencies({ located, profileDir, installAnchor,
 }
 
 /**
+ * 为 profile 已装依赖补 peer 的原生解析链接（见 profile-peers.ts）。不抛出。
+ */
+function ensureOwnProfilePeerLinks({ profileDir, installAnchor }) {
+  try {
+    ensureProfilePeerLinks({
+      profileDir,
+      installAnchor,
+      log: { info: (m) => info("profile-peers", m), warn: (m) => warn("profile-peers", m) },
+    });
+  } catch (e) {
+    warn("profile-peers", "peer 链接失败（按原样启动）：" + errText(e));
+  }
+}
+
+/**
  * 预检模式：只验证「依赖就位 → 定位 DSH → 产物在位」能否在目标 DSH_HOME 上
  * 成立，不连宿主 IPC、不 boot DSH、不起中继，也不往目标 home 写任何东西（profile 由正式启动时
  * 的 ensureOwnProfile 建，预检不碰）。结果写 resultPath（{ok:true} 或 {ok:false,error}，0600）后立即退出。
@@ -454,6 +471,7 @@ export async function main(argv: string[]): Promise<number> {
   try {
     profileDir = ensureOwnProfile(located.appBoot, dshHome);
     await alignOwnProfileDependencies({ located, profileDir, installAnchor, dshHome });
+    ensureOwnProfilePeerLinks({ profileDir, installAnchor });
     profile = located.appBoot.loadProfileDirectory("dsh", profileDir, installAnchor);
   } catch (e) {
     err("profile", "自有 profile 准备失败：" + errText(e));
