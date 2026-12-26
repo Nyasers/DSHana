@@ -4,8 +4,8 @@
   "files": [
     {
       "path": "src/client/locales.ts",
-      "upstreamSha256": "879d89d63a7f06982e8bd67a467d7dc3598783d1fca05f3dc1cf544aa049a30a",
-      "deltaSha256": "16c3f3d4d68a1a5b7cbfef5ff8bc38ade79e18295e5579503558dbe32a59d6a6"
+      "upstreamSha256": "b29c9826226af71eb29805fb39626e124fb7c26a791af27bdd631d72f9158857",
+      "deltaSha256": "62ce635a54070b23d09974ae1e1bed6ebb3101aed7f9a64013a82140820414df"
     }
   ]
 }
