@@ -9,7 +9,7 @@
     "./*": "./src/*"
   },
   "dependencies": {
-    "@deepseek-ai/dsh": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh": "0.4.0-rc.1",
     "@dshana/shared": "workspace:*"
   }
 }
