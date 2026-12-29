@@ -11,7 +11,7 @@
   "files": [
     {
       "path": "src/types.ts",
-      "upstreamSha256": "11eb54ebebc5998ac4e52aa3d2763f8520eff1af5167fad0b673820abcdb2270",
+      "upstreamSha256": "0039525dd98e702d60ce2ec8548b3b2272a4c02198de3d32868e62d8d976dc4e",
       "deltaSha256": "1973509a4425bed14cf68df5ee581b17b4b71219ad5a39f621c5e712716372c0"
     },
     {

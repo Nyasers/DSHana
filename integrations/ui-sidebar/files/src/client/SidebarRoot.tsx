@@ -226,9 +226,6 @@ export function SidebarRoot({
     animateRail.current = !collapsed
   }, [drawer, collapsed, width])
 
-  // Scrollbars in the column follow the pointer: .quietBars rebinds them away
-  // whenever the pointer is outside, and its stylesheet owns the delay and
-  // fade, so a pointer that returns before the fade starts sees no change.
   const column = useRef<HTMLDivElement>(null)
   const sidebarFocus = useRef<Element | null>(null)
   useModalLayer(column, drawer && !collapsed, toggleSidebar)
@@ -242,7 +239,6 @@ export function SidebarRoot({
       : column.current?.querySelector<HTMLElement>('[data-sidebar-toggle]')
     if (opener != null && !isBehindModal(opener)) focusWithoutRing(opener, { preventScroll: true })
   }, [drawer, collapsed])
-  const [pointerInside, setPointerInside] = useState(false)
   // Inside is decided by the column's BOX, not by DOM containment, for every
   // pointer move that reaches the column. ui-settings renders its
   // full-viewport panel as a fixed-position DESCENDANT of this column, and the
@@ -252,7 +248,7 @@ export function SidebarRoot({
   // pointer that leaves the window emits no further moves.
   const trackPointer = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const rect = event.currentTarget.getBoundingClientRect()
-    setPointerInside(event.clientX >= rect.left && event.clientX < rect.right
+    scrollHandoff.setPointerInside(event.clientX >= rect.left && event.clientX < rect.right
       && event.clientY >= rect.top && event.clientY < rect.bottom)
   }
 
@@ -325,13 +321,13 @@ export function SidebarRoot({
       tabIndex={drawer ? -1 : undefined}
       className={clsx(
         css.root, !wide && css.collapsed, !wide && animateRail.current && css.railIn,
-        !drawer && collapsed && wide && css.fading, !pointerInside && css.quietBars,
+        !drawer && collapsed && wide && css.fading,
       )}
       style={wide ? { width: !drawer && collapsed ? lastWideWidth.current : width } : undefined}
       data-sidebar-animating={animating || undefined}
       onPointerEnter={trackPointer}
       onPointerMove={trackPointer}
-      onPointerLeave={() => { setPointerInside(false) }}
+      onPointerLeave={() => { scrollHandoff.setPointerInside(false) }}
     >
       {/* macOS hiddenInset titlebar: the strip shares the row with the
           traffic lights and keeps the toggle at the sidebar's top-right. */}
@@ -459,6 +455,7 @@ export function SidebarRoot({
           <div className={css.regionArea}>
             {renderSlot('sidebar.workspaces', {
               wide,
+              collapsed,
               expandSidebar: () => { if (collapsed) toggleSidebar() },
             }, { hookContext: sectionHookContext })}
           </div>
