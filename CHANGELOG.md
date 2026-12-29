@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.4.2-rc.1+dsh-0.4.0-alpha.1](https://github.com/Nyasers/DSHana/compare/v1.4.1%2Bdsh-0.3.0-rc.4...v1.4.2-rc.1%2Bdsh-0.4.0-alpha.1) (2026-12-25)
+
 ## [1.4.1+dsh-0.3.0-rc.4](https://github.com/Nyasers/DSHana/compare/v1.4.0-rc.2%2Bdsh-0.2.3-alpha.3...v1.4.1%2Bdsh-0.3.0-rc.4) (2026-12-21)
 
 ### Features

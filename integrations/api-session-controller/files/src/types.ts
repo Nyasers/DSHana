@@ -3,12 +3,13 @@
 import type {} from '@deepseek-ai/dsh-agent/types'
 import type {
   ImageAttachmentLimits, ImageAttachmentRef, ImageMediaType,
-} from '@deepseek-ai/dsh-attachment'
+} from '@deepseek-ai/dsh-attachment/types'
 import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { LlmAttemptId, MessageId } from '@deepseek-ai/dsh-llm/types'
-import type { TextBlock } from '@deepseek-ai/dsh-llm'
+import type { TextBlock } from '@deepseek-ai/dsh-llm/types'
 import type { SessionId, SessionOrigin, SessionSeq, SessionSeqCursor } from '@deepseek-ai/dsh-session/types'
 import type { SessionProjectionMap, SessionProjectionSummaryExcluded, SessionProjectionSummaryValues } from '@deepseek-ai/dsh-session-projection/types'
+import type { SessionSearchField, SessionSearchHighlightSpan, SessionSearchStreamFrame } from '@deepseek-ai/dsh-session-search/types'
 import type { Principal } from '@deepseek-ai/dsh-typert-protocol'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
@@ -111,17 +112,24 @@ export interface SessionSummary {
   readonly projections?: SessionProjectionHints
 }
 
-/** One session-content search result. */
+/** One ranked Session search hit with its strongest highlighted excerpt. */
 export interface SessionSearchItem {
   readonly sessionId: SessionId
+  /**
+   * Latest title the search index holds for the Session, when it has one. A Session list that has not read the
+   * Session's title yet can show this one.
+   */
+  readonly title?: string
+  /** Field the excerpt comes from. */
+  readonly field: SessionSearchField
+  /** Bounded plain-text excerpt around the match. */
   readonly snippet: string
+  /** Ascending, non-overlapping UTF-16 `[start, end)` intervals of `snippet` that matched. */
+  readonly highlights: readonly SessionSearchHighlightSpan[]
 }
 
-/** Maximum number of Sessions returned by one search. */
+/** Hits requested for the first page of a streamed Session search. */
 export const SESSION_SEARCH_RESULT_LIMIT = 20
-
-/** Maximum search snippet length in Unicode code points. */
-export const SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS = 240
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
@@ -196,16 +204,44 @@ export interface SessionListValue {
   readonly items: readonly SessionSummary[]
 }
 
-/** Session search request. */
-export interface SessionSearchRequest {
+/** Which archived Sessions a streamed search returns. */
+export type SessionSearchArchived = 'exclude' | 'include' | 'only'
+
+/** Streamed Session search request. */
+export interface SessionSearchStreamRequest {
+  /** Search text; surrounding whitespace is ignored. */
   readonly query: string
+  /** Whether archived Sessions are left out, included, or the only results. Defaults to `exclude`. */
+  readonly archived?: SessionSearchArchived
+  /** Request the larger bounded result window after the initial page. */
+  readonly expanded?: boolean
+  /** Skip previously delivered matches when fetching another bounded page. */
+  readonly seen?: readonly SessionId[]
+  /** Follow an existing query without starting a new discovery sweep. */
+  readonly continuation?: boolean
 }
 
-/** Session search response value. */
-export interface SessionSearchValue {
-  readonly items: readonly SessionSearchItem[]
-  readonly hasMore: boolean
-}
+/** One frame of a streamed Session search. */
+export type SessionSearchFrame =
+  | {
+    readonly type: 'matches'
+    /** Newly ranked hits, best first, continuing the order of earlier batches. */
+    readonly items: readonly SessionSearchItem[]
+  }
+  | {
+    readonly type: 'done'
+    /** Whether more Sessions matched than the result bound. */
+    readonly hasMore: boolean
+    /** Whether this deployment has a full-text index; `false` sends no matches and is not an error. */
+    readonly available: boolean
+    /**
+     * Whether the search covered every stored Session; `false` while some stored history is not indexed, such as during
+     * the build or while archived history awaits restoration.
+     */
+    readonly complete: boolean
+    /** Index coverage state while `complete` is `false`; store-wide counts stay on the Host. */
+    readonly progress?: Pick<NonNullable<Extract<SessionSearchStreamFrame, { type: 'done' }>['progress']>, 'state'>
+  }
 
 /** Request for a Session for a new conversation. */
 export interface SessionCreateRequest {
@@ -262,8 +298,6 @@ export interface SessionForkRequest {
   readonly atSeq?: number
   /** False asks the Host to check for required migration before forking. Defaults to true. */
   readonly allowMigration?: boolean
-  /** Durable classification of the child; omission creates an ordinary Session. */
-  readonly origin?: 'side'
 }
 
 /** Identity of a newly forked Session. */
@@ -301,7 +335,7 @@ export interface SessionAttachmentRequest {
 
 /** Durable image read response value. */
 export interface SessionAttachmentValue {
-  /** Supplied reference after ID, format, byte length, and dimensions verification; display fields are preserved. */
+  /** Verified image reference with the supplied `name`, `originalDimensions`, and `coordinateSpace` unchanged. */
   readonly attachment: ImageAttachmentRef
   readonly data: string
 }
@@ -318,6 +352,16 @@ export interface SessionUpdateQueueValue {
   readonly accepted: true
 }
 
+/** Idle-queue resume request: wakes the Agent to consume existing pending inbox work in order. */
+export interface SessionResumeQueueRequest {
+  readonly sessionId: SessionId
+}
+
+/** Receipt after resuming an idle Agent's pending queue. */
+export interface SessionResumeQueueValue {
+  readonly accepted: true
+}
+
 /** Active-turn cancellation request. */
 export interface SessionCancelRequest {
   readonly sessionId: SessionId
@@ -331,7 +375,7 @@ export interface SessionCancelValue {
 /** Client-minted prompt identity used to reconcile optimistic and durable messages. */
 export type SessionRequestId = Branded<'session-request-id'>
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     /**
      * Browser prompt correlation, optional Host-validated time zone, and the
@@ -593,7 +637,7 @@ export interface SessionWaitValue {
 }
 
 /**
- * One `session.events` page (or its deprecated `page` alias) with its inclusive cut:
+ * One `session.events` page with its inclusive cut:
  * the supplied `throughSeq`, otherwise the log end it was read at.
  */
 export interface SessionEventsPage extends SessionPage {

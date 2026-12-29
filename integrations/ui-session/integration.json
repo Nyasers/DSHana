@@ -4,7 +4,7 @@
   "files": [
     {
       "path": "src/client/index.ts",
-      "upstreamSha256": "9f6e498558b099fe21b25bc842a7256ec6a938ad0441d239bd84af07940ece40",
+      "upstreamSha256": "51c7aef6aca17b62bb88b59657c21372608c4c9827a4d47d27fcce92f0ea2e3c",
       "deltaSha256": "7dc749d7cab0d03e128ef2c7b6207a9280821614a888937bebfc08a13f8160f0"
     }
   ]

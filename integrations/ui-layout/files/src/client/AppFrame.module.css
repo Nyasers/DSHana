@@ -1,4 +1,6 @@
 .frame {
+  /* Keep the name present when the leading controls are unmounted. */
+  --dsh-frame-leading-clearance: initial;
   position: relative; /* anchors the drag handles, which straddle column borders */
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -211,6 +213,16 @@
   border-left: none;
 }
 
+/* Only the main panel can place content under the leading window controls. */
+.sidebarCol,
+.rightbarCol,
+.bottomRow,
+.overlayLayer,
+.leadingSeat,
+.handle {
+  --dsh-frame-leading-clearance: initial;
+}
+
 /* Published while the shell.leading seat is mounted (same condition as the
    TSX mount: darwin with the sidebar collapsed — the collapse that hides the
    column entirely): the inline band the window chrome occupies, measured from
@@ -285,7 +297,8 @@
   transition: none;
 }
 
-/* Fullscreen covers the frame while its underlying columns enter or exit. */
+/* Fullscreen covers the frame while its underlying columns enter or exit; the
+   instant marker installs destination columns without easing. */
 .frame[data-rightbar-fullscreen],
 .frame[data-rightbar-fullscreen] .handle,
 .frame[data-rightbar-instant],
