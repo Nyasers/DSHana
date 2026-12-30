@@ -14,6 +14,12 @@
       "@deepseek-ai/dsh-deepseek-account/client-metadata": [
         "../vendor/deepseek-harness/packages/account/deepseek-account/src/client-metadata.ts"
       ],
+      "@deepseek-ai/dsh-deepseek-account-notifications": [
+        "../vendor/deepseek-harness/packages/account/deepseek-account-notifications/src/index.ts"
+      ],
+      "@deepseek-ai/dsh-deepseek-account-notifications/types": [
+        "../vendor/deepseek-harness/packages/account/deepseek-account-notifications/src/types.ts"
+      ],
       "@deepseek-ai/dsh-deepseek-auth": [
         "../vendor/deepseek-harness/packages/account/deepseek-auth/src/index.ts",
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-deepseek-auth"
@@ -1063,6 +1069,10 @@
         "../vendor/deepseek-harness/packages/computer-use/cua-windows/src/index.ts",
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cua-windows"
       ],
+      "@deepseek-ai/dsh-tool-cua": [
+        "../vendor/deepseek-harness/packages/computer-use/tool-cua/src/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-tool-cua"
+      ],
       "@deepseek-ai/dsh-cli-account": [
         "../vendor/deepseek-harness/packages/connector/cli-account/src/index.ts",
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-cli-account"
@@ -1284,6 +1294,9 @@
       ],
       "@deepseek-ai/dsh-experimental-auto-review": [
         "../vendor/deepseek-harness/packages/experimental/auto-review/src/index.ts"
+      ],
+      "@deepseek-ai/dsh-experimental-auto-review/client": [
+        "../vendor/deepseek-harness/packages/experimental/auto-review/src/client/index.ts"
       ],
       "@deepseek-ai/dsh-experimental-badge-skill-bundle": [
         "../vendor/deepseek-harness/packages/experimental/badge-skill-bundle/src/index.ts"
@@ -2360,6 +2373,10 @@
       "@deepseek-ai/dsh-shell-env": [
         "../vendor/deepseek-harness/packages/shell/shell-env/src/index.ts",
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-shell-env"
+      ],
+      "@deepseek-ai/dsh-shell-local": [
+        "../vendor/deepseek-harness/packages/shell/shell-local/src/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-shell-local"
       ],
       "@deepseek-ai/dsh-tool-bash": [
         "../vendor/deepseek-harness/packages/shell/tool-bash/src/index.ts",

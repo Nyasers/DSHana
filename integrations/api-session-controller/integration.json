@@ -11,12 +11,12 @@
   "files": [
     {
       "path": "src/types.ts",
-      "upstreamSha256": "0039525dd98e702d60ce2ec8548b3b2272a4c02198de3d32868e62d8d976dc4e",
+      "upstreamSha256": "e1e7b7c1f64c6926fdb8055121470b21b5b923468e7e079d00b2faa96f464fd5",
       "deltaSha256": "1973509a4425bed14cf68df5ee581b17b4b71219ad5a39f621c5e712716372c0"
     },
     {
       "path": "src/commands.ts",
-      "upstreamSha256": "0f9f5f5c23e8aa79a9221806c971c2f6dfef2728ac46df0469facf4fb6113138",
+      "upstreamSha256": "b582c22df942215ddaeec63deb58b1b9a540e05bb59f8feb748d537d21e9ba49",
       "deltaSha256": "4000acb0c39e827836f76cdf94f1cf22c92663d09f50743ad67ea16645f3d308"
     }
   ],

@@ -1,37 +1,33 @@
 {
   "package": "@deepseek-ai/dsh-web-app",
-  "upstreamVersion": "0.4.0-rc.2",
+  "upstreamVersion": "0.4.1-alpha.1",
   "upstreamDir": "packages/bundle/web-app",
   "mirror": "vendor/deepseek-harness",
-  "mirrorTag": "dsh-v0.4.0-rc.2",
+  "mirrorTag": "dsh-v0.4.1-alpha.1",
   "files": [
     {
       "path": "cordis.patch.yml",
-      "upstreamSha256": "419e447aaa4751458e6f69de2e78c6279e402f5fb765fb7775e6201d0c68f6a7"
+      "upstreamSha256": "f7d500f846f8c80c7054fab9917b620d190d875147d60bd4b0613b51f15cd5e6"
     },
     {
       "path": "cua.patch.yml",
-      "upstreamSha256": "bcb1a6f3b1fffc8f476e2ca4982550e982f27a662aba35e9d4302dc86460bdb9"
+      "upstreamSha256": "64b13778b3643f58fc622cf1e771c999204eb14048c6a346af5a7adb26a8f2f3"
     },
     {
       "path": "presets/standard.patch.yml",
-      "upstreamSha256": "9319099c4137596bee93ce923f8b87ccb5144d99ebdd8c72748cd8b70c834358"
+      "upstreamSha256": "f5e0924098716d3734353116584e615d0f2669012c90173c6b3edf025a19cc97"
     },
     {
       "path": "presets/ptc.patch.yml",
-      "upstreamSha256": "ad708c3b4e9734f90539e2b789838a3d2f049b3e079f89fab0341becde2f945a"
+      "upstreamSha256": "948fa9f1932f348c6b640f8fdba4c2d6f2e10f30b042a405ebdbf6ff33906edf"
     },
     {
       "path": "presets/minimal.patch.yml",
-      "upstreamSha256": "fe16a3f788cda556b6c03029e4310a01e666ba749a26eca657911a1e3a71afc2"
-    },
-    {
-      "path": "presets/cordis.patch.yml",
-      "upstreamSha256": "d55232524b2c635732be53bae96ec1a7d5d8e63df6518e2324d35359ab4398e0"
+      "upstreamSha256": "7479cef6c98f8fcdae9aec8ed21f93f07edcb1429de6df00a3f026ce98534734"
     },
     {
       "path": "src/index.ts",
-      "upstreamSha256": "e763b3c4d1a7b3640f5fdfed242f9645157d46e417512fa46beae5f9db0c2dfe"
+      "upstreamSha256": "e46f288b58b9260a651ff0ae4a5a27ae360d7cd76d1590b244d83368f5c273dc"
     },
     {
       "path": "src/startup.ts",
