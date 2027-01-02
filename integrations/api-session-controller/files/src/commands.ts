@@ -358,14 +358,16 @@ export class SessionCommandController {
           ...(composition.agentPreset === undefined ? {} : { agentPreset: composition.agentPreset }),
         },
       })
-      await agents.createFromData(child, {
+      // A fork publishes its Session before the Agent is retained, so claim the id first: a deletion that arrives
+      // in between then waits for this creation instead of skipping it.
+      await this.agents.inOrder(childId, async () => this.agents.retain(await agents.createFromData(child, {
         agentOptions,
         setup: async (agentCtx, agent) => {
           await chosen.beforePresetMount?.(agentCtx, agent)
           await composition.setup(agentCtx, agent)
           await chosen.afterPresetMount?.(agentCtx, agent)
         },
-      })
+      })))
     } catch (error) {
       // TODO: once Sessions can be deleted, delete `childId` here when `createFromData` failed after `data.fork` stored it.
       throw new RemoteError('gateway/internal', `failed to fork session "${sessionId}": ${String(error)}`, {})
@@ -421,6 +423,7 @@ export class SessionCommandController {
     // Encoded images and image upload receipts both make an image prompt.
     const hasImage = admission.content.some(part => part.type === 'image')
     const admit = async (): Promise<SessionPromptValue> => {
+      let admitted = false
       try {
         if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
         if (hasImage) {
@@ -449,6 +452,8 @@ export class SessionCommandController {
         using binding = this.ctx.fileUploads.bindPrompt(agent, admission.receiptIds, request.requestId)
         if (request.mode === 'steer') agent.steer(message)
         else agent.followup(message)
+        admitted = !agent.inbox.nextTurn.some(queued => queued.id === message.id)
+          && !agent.inbox.nextStep.some(queued => queued.id === message.id)
         binding.commit()
       } catch (error) {
         if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
@@ -459,7 +464,7 @@ export class SessionCommandController {
         const reason = String(error)
         throw new RemoteError('session/agent-busy', `prompt rejected: ${reason}`, { reason })
       }
-      return { accepted: true }
+      return admitted ? { accepted: true, admitted: true } : { accepted: true }
     }
     return hasImage ? this.agents.serializeImageAdmission(agent, admit) : admit()
   }
@@ -475,8 +480,8 @@ export class SessionCommandController {
       // oxlint-disable-next-line typescript/no-deprecated -- Existing prompt retry history read, retained for acceptance recovery.
       for (const event of session.snapshotEvents(receipts.offset)) {
         if (event.type !== 'agent/inbox/spliced' && event.type !== 'user/message') continue
-        const messages = event.type === 'agent/inbox/spliced' ? event.data.inserted : [event.data]
-        for (const message of messages) {
+        const batch = event.type === 'agent/inbox/spliced' ? event.data.inserted : [event.data]
+        for (const message of batch) {
           if (receipts.messages.has(message.id)) continue
           receipts.messages.add(message.id)
           // A copied input is not a new request in the child, even if later reinserted there.

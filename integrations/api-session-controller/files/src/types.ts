@@ -321,9 +321,11 @@ export interface SessionPromptRequest {
   readonly model?: ModelSelection
 }
 
-/** Receipt after one prompt enters the target Agent inbox. */
+/** Receipt after one prompt enters the target Agent inbox or direct step admission. */
 export interface SessionPromptValue {
   readonly accepted: true
+  /** True when the prompt bypassed the pending queue directly into step admission. */
+  readonly admitted?: boolean
 }
 
 /** Durable image read request. */
@@ -665,14 +667,17 @@ export type SessionProjectionFrame =
 declare module '@deepseek-ai/cordis' {
   interface Events {
     /**
-     * A Session became visible or its Agent was created or disposed.
+     * A Session became visible, its Agent was created or disposed, or it left the
+     * Host registry while storage still holds it, which lists it as a cold row.
      * Consumers upsert the summary and replace its current running and availability state.
      * @mode emit
      * @param summary - current list row for the Session.
      */
     'api-session/added'(summary: SessionSummary): void
     /**
-     * A Session left the live Host registry.
+     * A Session is gone for clients: its stored history was permanently deleted,
+     * or it left the Host registry without a listable stored record. Clients drop
+     * the row in every case, including a durable subagent row.
      * @mode emit
      * @param sessionId - removed Session identity.
      */

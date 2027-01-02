@@ -176,7 +176,7 @@
 
     # The Schedule service owns the task store and delivers each due occurrence
     # as a follow-up to the task's target Session. The clock reading and the four
-    # reminder tools belong to the `standard`, `cordis`, and `ptc` presets,
+    # reminder tools belong to the `standard` and `ptc` presets,
     # which declare them in their own scope.
     - id: schedule
       name: '@deepseek-ai/dsh-schedule'
@@ -190,6 +190,12 @@
     #
     # - id: ui-account-notifications
     #   name: '@deepseek-ai/dsh-client-ui-account-notifications'
+
+    # The Host half of account notifications: it sends the list, content, and event requests with the account sign-in.
+    # 上游 0.4.1-alpha.1 新增；账号通知面不在本形态交付范围内（上一条注释里的 ui-account-notifications
+    # 同样未带），该包也不进 dependencies，注释保留供上游对账：
+    # - id: deepseek-account-notifications
+    #   name: '@deepseek-ai/dsh-deepseek-account-notifications'
 
     - id: settings-controller
       name: '@deepseek-ai/dsh-api-settings-controller'
@@ -215,8 +221,12 @@
       name: '@deepseek-ai/dsh-mcp-account'
 
     # Workspace commands and reconnect-safe projection over Typert Remote.
+    # Desktop names the directory its Windows installer replaces on every
+    # update; the controller asks before a Workspace is created inside it.
     - id: workspace-controller
       name: '@deepseek-ai/dsh-api-workspace-controller'
+      config:
+        installationDirectory: !!js "ctx.get('profileContext')?.name === 'desktop' ? process.env.DSH_DESKTOP_INSTALLATION_DIRECTORY : undefined"
 
     # Inspection registry plus the process-global Host inspect providers that
     # every preset's `tool-cordis` row reads.
@@ -776,7 +786,7 @@
 - id: agent-preset-registry
   disabled: false
   config:
-    default: standard
+    default: ptc
 
 # ── 本层对官方 base 行的停用 ─────────────────────────────────────────────────
 

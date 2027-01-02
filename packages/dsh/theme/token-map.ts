@@ -115,6 +115,9 @@ export const TOKEN_MAP: ReadonlyArray<AdapterRule> = [
   ["--dsw-alias-markdown-tag", "--accent-light"],
   ["--dsw-alias-markdown-placeholder", "--accent-light"],
   ["--dsw-alias-markdown-citation", "--bg-card"],
+  // 引用块左侧那根竖条（blockquote bar，0.4.1-alpha.1 新增）：上游两套主题都是中性 bluish-300 / 700，
+  // 语义明确的线 → --border（与 separator-primary 同判法）。
+  ["--dsw-alias-markdown-quote-bar", "--border"],
   // turn-trigger 是会话里那个收/展回合的触发节点（TurnTriggerNodeView）：它的静态底上游就
   // 指到 markdown-code-block，跟紧同一档；悬停那格上游指到 interactive-bg-hover，本表那格
   // 接的是 --accent-light（悬停面的统一判法），跟齐不另起。
