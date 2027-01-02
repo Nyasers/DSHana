@@ -2669,6 +2669,10 @@
       "@deepseek-ai/dsh-util-file-drag": [
         "../vendor/deepseek-harness/packages/util/file-drag/src/index.ts"
       ],
+      "@deepseek-ai/dsh-file-lock": [
+        "../vendor/deepseek-harness/packages/util/file-lock/src/index.ts",
+        "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-file-lock"
+      ],
       "@deepseek-ai/dsh-util-file-operations": [
         "../vendor/deepseek-harness/packages/util/file-operations/src/index.ts",
         "../node_modules/.pnpm/node_modules/@deepseek-ai/dsh-util-file-operations"

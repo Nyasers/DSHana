@@ -1,13 +1,13 @@
 {
   "package": "@deepseek-ai/dsh-web-app",
-  "upstreamVersion": "0.4.1-alpha.1",
+  "upstreamVersion": "0.4.1-alpha.2",
   "upstreamDir": "packages/bundle/web-app",
   "mirror": "vendor/deepseek-harness",
-  "mirrorTag": "dsh-v0.4.1-alpha.1",
+  "mirrorTag": "dsh-v0.4.1-alpha.2",
   "files": [
     {
       "path": "cordis.patch.yml",
-      "upstreamSha256": "f7d500f846f8c80c7054fab9917b620d190d875147d60bd4b0613b51f15cd5e6"
+      "upstreamSha256": "03c89b367d350815d533a9dcc3b274d111fdf9165e5f4d2c68b15c212e47e240"
     },
     {
       "path": "cua.patch.yml",
@@ -27,7 +27,7 @@
     },
     {
       "path": "src/index.ts",
-      "upstreamSha256": "e46f288b58b9260a651ff0ae4a5a27ae360d7cd76d1590b244d83368f5c273dc"
+      "upstreamSha256": "6e59b179fb0d75532a82b34c6eb482712d7a7bc1330d19496e3f9a681eabc32f"
     },
     {
       "path": "src/startup.ts",
